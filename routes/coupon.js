@@ -13,7 +13,17 @@ const db = admin.firestore();
 const { getFlyerCoupons, claimDocumentId, couponAvailability, getClaimFlyerCoupon } = require("../services/flyerCoupons");
 const { normalizeCompanyCouponEntry } = require("../services/companyCouponLibrary");
 
-router.post("/claim-all", async (req, res) => {
+router.post("/claim-all", (req, res) => claimCoupons(req, res));
+
+router.post("/claim-selected", (req, res) => {
+  const { couponId } = req.body || {};
+  if (typeof couponId !== "string" || !couponId.trim()) {
+    return res.status(400).json({ success: false, message: "Valid coupon ID is required" });
+  }
+  return claimCoupons(req, res, couponId);
+});
+
+async function claimCoupons(req, res, selectedCouponId) {
   const { flyerId } = req.body || {};
   if (typeof flyerId !== "string" || !flyerId.trim() || flyerId.includes("/")) {
     return res.status(400).json({ success: false, message: "Valid flyer ID is required" });
@@ -37,6 +47,11 @@ router.post("/claim-all", async (req, res) => {
       if (!["leaflet", "qr"].includes(flyer.type) || !coupons.length) {
         throw new Error("__NO_COUPONS__");
       }
+      const selectedIndex = selectedCouponId === undefined
+        ? -1 : coupons.findIndex((coupon) => coupon.id === selectedCouponId);
+      if (selectedCouponId !== undefined && selectedIndex === -1) {
+        throw new Error("__COUPON_NOT_FOUND__");
+      }
       if (String(flyer.status || "").trim().toLowerCase() !== "active" ||
           (flyer.scheduledAt && new Date(flyer.scheduledAt).getTime() > now.getTime())) {
         throw new Error("__FLYER_UNAVAILABLE__");
@@ -52,6 +67,9 @@ router.post("/claim-all", async (req, res) => {
       const claimed = [];
       const skipped = [];
       const updatedCoupons = coupons.map((coupon, index) => {
+        if (selectedCouponId !== undefined && index !== selectedIndex) {
+          return coupon;
+        }
         const reason = claimDocs[index].exists
           ? "already_claimed" : couponAvailability(coupon, timestamp.slice(0, 10));
         if (reason) {
@@ -87,7 +105,8 @@ router.post("/claim-all", async (req, res) => {
         transaction.update(flyerRef, update);
         if (flyer.companyId) {
           updatedCoupons.forEach((coupon, index) => {
-            if (claimDocs[index].exists || !claimed.some((item) => item.couponId === coupon.id)) return;
+            if ((selectedCouponId !== undefined && index !== selectedIndex) ||
+                claimDocs[index].exists || !claimed.some((item) => item.couponId === coupon.id)) return;
             const ref = db.collection("companies").doc(flyer.companyId).collection("coupons")
               .doc(claimDocumentId(flyerId, coupon, index));
             transaction.set(ref, normalizeCompanyCouponEntry({ flyerId, companyId: flyer.companyId, flyerData: flyer, coupon }), { merge: true });
@@ -99,12 +118,13 @@ router.post("/claim-all", async (req, res) => {
     return res.status(200).json({ success: true, data: result });
   } catch (error) {
     if (error.message === "__FLYER_NOT_FOUND__") return res.status(404).json({ success: false, message: "Flyer not found" });
+    if (error.message === "__COUPON_NOT_FOUND__") return res.status(404).json({ success: false, message: "Coupon not found on this flyer" });
     if (error.message === "__NO_COUPONS__") return res.status(400).json({ success: false, message: "This flyer does not have claimable coupons" });
     if (error.message === "__FLYER_UNAVAILABLE__") return res.status(400).json({ success: false, message: "This flyer is not available" });
     console.error("Error claiming coupons:", error);
     return res.status(500).json({ success: false, message: "Failed to claim coupons" });
   }
-});
+}
 
 // POST /claim - User claims a coupon from a flyer
 router.post("/claim", async (req, res) => {

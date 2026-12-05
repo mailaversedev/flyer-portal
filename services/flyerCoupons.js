@@ -3,7 +3,7 @@ const { randomUUID, createHash } = require("node:crypto");
 const MAX_FLYER_COUPONS = 5;
 
 function getFlyerCoupons(flyer) {
-  if (Array.isArray(flyer?.coupons)) return flyer.coupons;
+  if (Array.isArray(flyer?.coupons) && flyer.coupons.length) return flyer.coupons;
   return flyer?.coupon?.couponType ? [{ ...flyer.coupon, id: "primary" }] : [];
 }
 

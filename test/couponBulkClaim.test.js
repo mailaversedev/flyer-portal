@@ -51,14 +51,14 @@ test("legacy and bulk claims coexist without duplicating or exceeding coupon lim
   delete require.cache[routerPath];
   try {
     const router = require(routerPath);
-    async function invoke(path, userId) {
+    async function invoke(path, userId, couponId) {
       const handler = router.stack.find((layer) => layer.route?.path === path).route.stack[0].handle;
       const res = {
         statusCode: 200,
         status(code) { this.statusCode = code; return this; },
         json(body) { this.body = body; return this; },
       };
-      await handler({ user: { userId }, body: { flyerId: "flyer" } }, res);
+      await handler({ user: { userId }, body: { flyerId: "flyer", couponId } }, res);
       return res;
     }
     const flyer = prepareFlyerCoupons({ coupons: [
@@ -88,6 +88,39 @@ test("legacy and bulk claims coexist without duplicating or exceeding coupon lim
     assert.equal(docs.has("users/user3/coupons/flyer"), false);
     assert.equal(docs.get("companies/merchant/coupons/flyer").downloadCount, 2);
     assert.equal(docs.get(`companies/merchant/coupons/${claimDocumentId("flyer", flyer.coupons[1], 1)}`).downloadCount, 1);
+
+    const selectable = prepareFlyerCoupons({ coupons: [
+      { couponType: "fixed", quantity: 2 },
+      { couponType: "free", quantity: 1, termsConditions: "Second coupon terms" },
+      { couponType: "percentage", expiredDate: "2000-01-01" },
+    ] }, "leaflet");
+    docs.set("flyers/flyer", { ...selectable, type: "leaflet", status: "active", companyId: "merchant" });
+    const secondId = selectable.coupons[1].id;
+    assert.equal((await invoke("/claim-selected", "user4")).statusCode, 400);
+    assert.equal((await invoke("/claim-selected", "user4", "unknown")).statusCode, 404);
+    const chosen = await invoke("/claim-selected", "user4", secondId);
+    assert.equal(chosen.statusCode, 200);
+    assert.deepEqual(chosen.body.data.claimed.map((entry) => entry.couponId), [secondId]);
+    assert.deepEqual(chosen.body.data.skipped, []);
+    assert.equal(docs.has("users/user4/coupons/flyer"), false);
+    const secondClaimId = claimDocumentId("flyer", selectable.coupons[1], 1);
+    assert.equal(docs.get(`users/user4/coupons/${secondClaimId}`).termsConditions, "Second coupon terms");
+    assert.deepEqual(docs.get("flyers/flyer").coupons.map((coupon) => coupon.downloadCount), [0, 1, 0]);
+    assert.equal(docs.get("flyers/flyer").coupon.downloadCount, 0);
+    assert.equal((await invoke("/claim-selected", "user4", secondId)).body.data.skipped[0].reason, "already_claimed");
+    assert.equal((await invoke("/claim-selected", "user5", secondId)).body.data.skipped[0].reason, "exhausted");
+    assert.equal((await invoke("/claim-selected", "user4", selectable.coupons[2].id)).body.data.skipped[0].reason, "expired");
+    const first = await invoke("/claim-selected", "user4", "primary");
+    assert.equal(first.body.data.claimed[0].couponId, "primary");
+    assert.deepEqual(docs.get("flyers/flyer").coupons.map((coupon) => coupon.downloadCount), [1, 1, 0]);
+    assert.equal(docs.get("flyers/flyer").coupon.downloadCount, 1);
+    const user4Stats = [...docs.entries()].find(([path]) => path.startsWith("users/user4/statistics/"))[1];
+    assert.equal(user4Stats.couponDownloadCount, 2);
+
+    docs.set("flyers/flyer", { type: "qr", status: "active", coupons: [], coupon: { id: "legacy", couponType: "fixed" } });
+    const legacy = await invoke("/claim-selected", "legacy", "primary");
+    assert.equal(legacy.body.data.claimed[0].couponId, "primary");
+    assert.equal(docs.get("users/legacy/coupons/flyer").flyerCouponId, "primary");
   } finally {
     if (savedAdmin) require.cache[adminPath] = savedAdmin;
     else delete require.cache[adminPath];

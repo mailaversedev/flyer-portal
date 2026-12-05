@@ -24,6 +24,8 @@ test("coupon creation assigns stable distinct IDs and preserves legacy primary",
 
 test("legacy coupons remain readable and limits are enforced", () => {
   assert.equal(getFlyerCoupons({ coupon: { couponType: "free" } })[0].id, "primary");
+  assert.equal(getFlyerCoupons({ coupons: [], coupon: { id: "legacy", couponType: "free" } })[0].id, "primary");
+  assert.deepEqual(getFlyerCoupons({ coupons: [], coupon: {} }), []);
   assert.throws(() => prepareFlyerCoupons({ coupons: Array(6).fill({ couponType: "free" }) }, "qr"));
   assert.throws(() => prepareFlyerCoupons({ coupons: [{ couponType: "free", quantity: -1 }] }, "qr"));
   assert.throws(() => prepareFlyerCoupons({ coupons: [{ couponType: "free", couponFile: "data:image/png;base64,abc" }] }, "leaflet"));

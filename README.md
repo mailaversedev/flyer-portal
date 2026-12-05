@@ -116,11 +116,18 @@ CI=true npm run test:frontend -- --watchAll=false --runInBand test/frontend/page
 ## Flyer coupons
 
 Leaflet and QR flyers can contain up to five coupons. Coupon details and order
-are fixed after publication. The mobile app claims all currently eligible
-coupons, skipping already claimed, expired and exhausted coupons individually.
+are fixed after publication. The mobile app lets users select and claim one
+eligible coupon at a time; users may separately claim other eligible coupons.
+The API checks each selected coupon for previous claims, expiry and availability.
 Expiry dates are inclusive through the specified UTC calendar date. Each saved
-coupon is redeemed separately. Older mobile apps display and claim only the
-first coupon; the first claim keeps the original flyer-based ID.
+coupon is redeemed separately. Older mobile apps may claim all eligible coupons
+or display and claim only the first coupon; the first claim keeps the original
+flyer-based ID.
+
+The selected-claim endpoint is `POST /api/coupon/claim-selected` with
+`flyerId` and `couponId`. It returns one entry in either `data.claimed` or
+`data.skipped`, including the current download count; a skipped entry includes
+its reason. Legacy single-coupon flyers use `primary` as the coupon ID.
 
 Deploy the API and public site before the mobile app and merchant portal. For a
 staged rollout, build the portal with `REACT_APP_ENABLE_MULTI_COUPONS=false`
