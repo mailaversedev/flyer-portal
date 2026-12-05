@@ -192,6 +192,8 @@
     "companyName": "公司名稱",
     "companyNature": "公司性質 / 行業",
     "district": "地區",
+    "allDistricts": "所有地區",
+    "allDistrictsNoBuilding": "選擇所有地區時不可指定大廈",
     "companyIcon": "公司圖示",
     "addressOptional": "地址（選填）",
     "districtOptional": "地區（選填）",

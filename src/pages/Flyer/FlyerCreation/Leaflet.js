@@ -19,6 +19,7 @@ import {
   normalizeTypographyEntries,
 } from "../../../utils/LeafletNormalizationUtil";
 import { createCreativeDefaults, getFlyerGenerationTokenCost } from "../../../utils/FlyerContentUtil";
+import { ALL_DISTRICTS } from "../../../utils/DistrictTargeting";
 import "../../../components/Flyer/Leaflet/Step1Content.css";
 import "./Leaflet.css";
 
@@ -89,7 +90,7 @@ const buildLeafletEditPayload = (data) => ({
   tags: data.tags,
   scheduledAt: data.scheduledAt || data.targetBudget?.scheduledAt || null,
   targetBudget: {
-    district: data.targetBudget?.district || data.district || "",
+    district: data.targetBudget?.district ?? data.district ?? "",
     scheduledAt: data.scheduledAt || data.targetBudget?.scheduledAt || null,
   },
 });
@@ -99,7 +100,7 @@ const LeafletEditForm = ({ data, onUpdate, t }) => {
   const [districtOptions, setDistrictOptions] = useState([]);
   const [isLoadingDistricts, setIsLoadingDistricts] = useState(true);
   const tags = data.tags || [];
-  const district = data.targetBudget?.district || data.district || "";
+  const district = data.targetBudget?.district ?? data.district ?? "";
 
   useEffect(() => {
     const fetchDistricts = async () => {
@@ -239,6 +240,7 @@ const LeafletEditForm = ({ data, onUpdate, t }) => {
                     ? t("targetBudget.loadingData")
                     : t("qrGeneration.pleaseSelect")}
                 </option>
+                <option value={ALL_DISTRICTS}>{t("targetBudget.allDistricts")}</option>
                 {districtOptions.map((districtOption) => (
                   <option key={districtOption} value={districtOption}>
                     {districtOption}

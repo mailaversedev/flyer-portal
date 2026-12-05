@@ -14,6 +14,7 @@ import {
 } from "../../utils/LeafletNormalizationUtil";
 import FlyerPreview from "./FlyerPreview";
 import eventUtils from "../../utils/EventCreationUtil";
+import { ALL_DISTRICTS } from "../../utils/DistrictTargeting";
 
 import "./TargetBudget.css";
 
@@ -42,9 +43,9 @@ const TargetBudget = ({
   const { t, i18n } = useTranslation();
   const showNoRewardOption = isSuperAdmin();
   const formData = {
-    district: data?.targetBudget?.district || data?.district || "",
+    district: data?.targetBudget?.district ?? data?.district ?? "",
     propertyEstate:
-      data?.targetBudget?.propertyEstate || data?.propertyEstate || "",
+      data?.targetBudget?.propertyEstate ?? data?.propertyEstate ?? "",
     targetedGroup:
       data?.targetBudget?.targetedGroup || data?.targetedGroup || "",
     aiTargeted: data?.targetBudget?.aiTargeted || data?.aiTargeted || false,
@@ -110,8 +111,9 @@ const TargetBudget = ({
     let isCancelled = false;
 
     const fetchAllBuildings = async () => {
-      if (!formData.district) {
+      if (!formData.district || formData.district === ALL_DISTRICTS) {
         setBuildingOptions([]);
+        setIsLoadingBuildings(false);
         return;
       }
 
@@ -172,6 +174,9 @@ const TargetBudget = ({
     const updatedData = {
       ...formData,
       [field]: value,
+      ...(field === "district" && value === ALL_DISTRICTS
+        ? { propertyEstate: "" }
+        : {}),
     };
     if (onUpdate) {
       onUpdate({
@@ -373,9 +378,9 @@ const TargetBudget = ({
                 className="form-select"
                 value={formData.district}
                 onChange={(e) => handleInputChange("district", e.target.value)}
-                required={!isEvent}
               >
                 <option value="">{t("qrGeneration.pleaseSelect")}</option>
+                <option value={ALL_DISTRICTS}>{t("targetBudget.allDistricts")}</option>
                 {districtOptions.map((district, idx) => (
                   <option key={idx} value={district}>
                     {district}
@@ -412,13 +417,15 @@ const TargetBudget = ({
                 onChange={(e) =>
                   handleInputChange("propertyEstate", e.target.value)
                 }
-                disabled={isLoadingBuildings || !formData.district}
+                disabled={isLoadingBuildings || !formData.district || formData.district === ALL_DISTRICTS}
                 style={{ width: "100%" }}
                 required={!isEvent}
               >
                 <option value="">
                   {isLoadingBuildings
                     ? t("targetBudget.loadingBuildings") 
+                    : formData.district === ALL_DISTRICTS
+                      ? t("targetBudget.allDistrictsNoBuilding")
                     : !formData.district 
                       ? t("targetBudget.selectDistrictFirst") 
                       : t("targetBudget.selectBuilding")}

@@ -751,6 +751,8 @@
     "adContent": "Ad Content",
     "adContentPlaceholder": "Description...",
     "district": "Targeted District",
+    "allDistricts": "All Districts",
+    "allDistrictsNoBuilding": "Not available for all districts",
     "buildingName": "Targeted Property Estate/Building Name",
     "loadingData": "Loading data...",
     "loadingBuildings": "Loading all buildings...",

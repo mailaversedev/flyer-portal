@@ -14,7 +14,7 @@ jest.mock("../../src/services/ApiService", () => ({
   default: {
     getCompanyWallet: jest.fn(), generateLeaflet: jest.fn(), consumeLeafletTokens: jest.fn(),
     uploadFilesFromData: jest.fn(), createFlyer: jest.fn(), getAdminCompanies: jest.fn(),
-    getFlyerById: jest.fn(), getDistricts: jest.fn(),
+    getFlyerById: jest.fn(), getDistricts: jest.fn(), updateFlyer: jest.fn(),
   },
 }));
 jest.mock("../../src/components/Flyer/TargetBudget", () => (props) => (
@@ -91,10 +91,28 @@ test("Read editing remains asset-locked instead of mounting Pro generation contr
   ApiService.getFlyerById.mockResolvedValue({
     success: true, data: { type: "leaflet", header: "Existing read", adContent: "Existing copy" },
   });
+
   renderFlow("/flyer/edit/leaflet/read-id");
   await screen.findByText("creation.assetLocked");
   expect(screen.queryByLabelText("leafletPro.prompts")).not.toBeInTheDocument();
   expect(screen.queryByLabelText("leafletPro.resolution")).not.toBeInTheDocument();
+});
+
+test("Read edit preserves all-district targeting on save", async () => {
+  ApiService.getFlyerById.mockResolvedValue({
+    success: true,
+    data: { type: "leaflet", header: "Existing read", targetBudget: { district: "ALL_DISTRICTS" } },
+  });
+  ApiService.updateFlyer.mockResolvedValue({ success: true });
+  renderFlow("/flyer/edit/leaflet/read-id");
+  await screen.findByText("creation.assetLocked");
+  const district = screen.getByLabelText("targetBudget.district");
+  await waitFor(() => expect(district).toHaveValue("ALL_DISTRICTS"));
+  fireEvent.click(screen.getByRole("button", { name: "creation.saveChanges" }));
+  await waitFor(() => expect(ApiService.updateFlyer).toHaveBeenCalledWith(
+    "read-id",
+    expect.objectContaining({ targetBudget: expect.objectContaining({ district: "ALL_DISTRICTS" }) }),
+  ));
 });
 
 test.each([

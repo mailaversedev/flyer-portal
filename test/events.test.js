@@ -256,6 +256,16 @@ test("POST /flyer/events regression tests", { concurrency: false }, async (t) =>
       assert.equal(Object.hasOwn(stored, "budget"), false);
     });
 
+    await t.test("all-district targeting clears any building", serial, async () => {
+      const fixture = harness(createEventsRouter);
+      const res = await fixture.invoke(validBody({
+        targetBudget: { district: "ALL_DISTRICTS", propertyEstate: "Old building" },
+      }));
+      assert.equal(res.statusCode, 201);
+      assert.equal(fixture.writes[0].targetBudget.district, "ALL_DISTRICTS");
+      assert.equal(fixture.writes[0].targetBudget.propertyEstate, "");
+    });
+
     await t.test("top-level scheduledAt is persisted when targeting has no schedule", serial, async () => {
       const fixture = harness(createEventsRouter);
       const res = await fixture.invoke(validBody({ scheduledAt: "2099-06-08T10:00:00Z" }));

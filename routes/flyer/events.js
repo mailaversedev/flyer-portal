@@ -5,6 +5,7 @@ const { eventCheckinConfigured } = require("./eventEdit");
 const { MAILAVERSE_ORGANIZER, validateEventDetails } = require("../../src/utils/EventCreationUtil");
 const eventMessages = require("../../src/i18n/locales/en/common.json").eventCreation;
 const { prepareEventReward } = require("../../services/eventRewards");
+const { ALL_DISTRICTS } = require("../../src/utils/DistrictTargeting");
 
 const asDate = (value) => typeof value === "string" && value.trim() ? new Date(value) : new Date(NaN);
 const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
@@ -102,7 +103,8 @@ module.exports = function createEventsRouter({ db }) {
         companyIcon: data.companyIcon || company.icon || MAILAVERSE_ORGANIZER.icon, hideCompanyDetail: isMailaverse, noReward: !rewardsEnabled,
         scheduledAt: scheduledAt || createdAt,
         targetBudget: {
-          district: targeting.district || "", propertyEstate: targeting.propertyEstate || "",
+          district: targeting.district || "",
+          propertyEstate: targeting.district === ALL_DISTRICTS ? "" : targeting.propertyEstate || "",
           targetedGroup: targeting.targetedGroup || "", aiTargeted: targeting.aiTargeted === true,
           noSpecific: targeting.noSpecific === true, noReward: !rewardsEnabled, scheduledAt,
           ...(rewardAllocation ? { budget: rewardAllocation.budget } : {}),

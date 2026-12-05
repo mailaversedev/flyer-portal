@@ -8,9 +8,9 @@ export const validateTargetBudgetStep = ({
   t,
 }) => {
   const formData = {
-    district: data?.targetBudget?.district || data?.district || "",
+    district: data?.targetBudget?.district ?? data?.district ?? "",
     propertyEstate:
-      data?.targetBudget?.propertyEstate || data?.propertyEstate || "",
+      data?.targetBudget?.propertyEstate ?? data?.propertyEstate ?? "",
     targetedGroup:
       data?.targetBudget?.targetedGroup || data?.targetedGroup || "",
     budget: data?.targetBudget?.budget || data?.budget || DEFAULT_BUDGET,

@@ -94,6 +94,18 @@ test("event updates are super-admin only and preserve published assets", async (
     header: " New title ", capacity: 20, companyId: "another-organizer",
     coverPhoto: "https://example.com/changed.png", applicantCount: 999, targetBudget: { noReward: false },
   });
+
+  test("leaflet edit preserves all-district targeting and clears the old building", async () => {
+    const flyer = {
+      type: "leaflet", createdAt: "2020-01-01T00:00:00.000Z",
+      targetBudget: { district: "Wan Chai", propertyEstate: "Old building", budget: 500 },
+    };
+    const result = await edit(flyer, { targetBudget: { district: "ALL_DISTRICTS" } });
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.stored.targetBudget, {
+      district: "ALL_DISTRICTS", propertyEstate: "", budget: 500,
+    });
+  });
   assert.equal(saved.status, 200);
   assert.equal(saved.stored.header, "New title");
   assert.equal(saved.stored.capacity, 20);

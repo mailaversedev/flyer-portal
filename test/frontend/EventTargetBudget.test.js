@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import TargetBudget from "../../src/components/Flyer/TargetBudget";
+import ApiService from "../../src/services/ApiService";
 
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key) => key, i18n: { language: "en" } }),
@@ -9,11 +10,20 @@ jest.mock("../../src/utils/AuthUtil", () => ({ isSuperAdmin: () => true }));
 jest.mock("../../src/services/ApiService", () => ({
   __esModule: true,
   default: {
-    getDistricts: async () => ({ success: false }),
+    getDistricts: jest.fn(),
+    getBuildings: jest.fn(),
     getCurrentCompany: () => null,
   },
 }));
 jest.mock("../../src/components/Flyer/FlyerPreview", () => () => null);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  ApiService.getDistricts.mockResolvedValue({ success: true, data: ["Wan Chai"] });
+  ApiService.getBuildings.mockResolvedValue({
+    success: true, data: { features: [{ properties: { ADDRESS_E: "Test Building" } }] },
+  });
+});
 
 test("event rewards toggle enables a platform-funded budget and QR confirmation", async () => {
   function Form() {
@@ -21,12 +31,14 @@ test("event rewards toggle enables a platform-funded budget and QR confirmation"
       timezone: "UTC", confirmationRequired: false,
       targetBudget: { noReward: true },
     });
+
     return <>
       <TargetBudget data={data} onUpdate={setData} isEvent />
       <output data-testid="data">{JSON.stringify(data)}</output>
     </>;
   }
   render(<Form />);
+  await screen.findByRole("option", { name: "Wan Chai" });
   expect(screen.queryByText("targetBudget.budgetHkd")).not.toBeInTheDocument();
   fireEvent.click(screen.getByLabelText("eventCreation.enableRewards"));
   expect(screen.getByText("targetBudget.budgetHkd")).toBeInTheDocument();
@@ -35,4 +47,38 @@ test("event rewards toggle enables a platform-funded budget and QR confirmation"
   expect(data.eventRewardsEnabled).toBe(true);
   expect(data.confirmationRequired).toBe(true);
   expect(data.targetBudget.budget).toBe(500);
+});
+
+test("district starts empty and selecting all clears the building without fetching all buildings", async () => {
+  function Form() {
+    const [data, setData] = useState({
+      district: "Legacy district",
+      propertyEstate: "Legacy building",
+      targetBudget: { district: "", propertyEstate: "" },
+    });
+    return <>
+      <TargetBudget data={data} onUpdate={setData} isEvent />
+      <output data-testid="data">{JSON.stringify(data)}</output>
+    </>;
+  }
+  render(<Form />);
+  const district = screen.getByDisplayValue("qrGeneration.pleaseSelect");
+  expect(district).toHaveValue("");
+  expect(ApiService.getBuildings).not.toHaveBeenCalled();
+
+  await screen.findByRole("option", { name: "Wan Chai" });
+  fireEvent.change(district, { target: { value: "Wan Chai" } });
+  await screen.findByRole("option", { name: "Test Building" });
+  await waitFor(() => expect(screen.getByText("targetBudget.selectBuilding").closest("select")).toBeEnabled());
+  fireEvent.change(screen.getByText("targetBudget.selectBuilding").closest("select"), {
+    target: { value: "Test Building" },
+  });
+  expect(JSON.parse(screen.getByTestId("data").textContent).targetBudget.propertyEstate).toBe("Test Building");
+
+  fireEvent.change(district, { target: { value: "ALL_DISTRICTS" } });
+  const targetBudget = JSON.parse(screen.getByTestId("data").textContent).targetBudget;
+  expect(targetBudget.district).toBe("ALL_DISTRICTS");
+  expect(targetBudget.propertyEstate).toBe("");
+  expect(screen.getByText("targetBudget.allDistrictsNoBuilding").closest("select")).toBeDisabled();
+  expect(ApiService.getBuildings).toHaveBeenCalledTimes(1);
 });

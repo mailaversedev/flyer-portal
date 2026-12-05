@@ -2,6 +2,7 @@ const express = require("express");
 
 const { authenticateToken } = require("../auth");
 const { prepareEventEdit } = require("./eventEdit");
+const { ALL_DISTRICTS } = require("../../src/utils/DistrictTargeting");
 const {
   DAILY_FREE_GENERATIONS_PER_COMPANY,
   getLeafletTokenCost,
@@ -311,6 +312,9 @@ module.exports = function createCreationRouter(context) {
       }
       if (flyerData.targetBudget) {
         flyerData.targetBudget.scheduledAt = parsedScheduledAt;
+        if (flyerData.targetBudget.district === ALL_DISTRICTS) {
+          flyerData.targetBudget.propertyEstate = "";
+        }
       }
       flyerData.companyId = req.user.companyId || null;
 
@@ -331,7 +335,9 @@ module.exports = function createCreationRouter(context) {
               companyInfo.companyDisplayName || companyInfo.displayName || null;
             flyerData.companyName = companyInfo.name;
             flyerData.companyNature = companyInfo.nature;
-            if (companyInfo.district) {
+            const targetDistrict = flyerData.targetBudget?.district;
+            if (companyInfo.district && (targetDistrict == null ||
+                (typeof targetDistrict === "string" && !targetDistrict.trim()))) {
               flyerData.targetBudget = flyerData.targetBudget || {};
               flyerData.targetBudget.district = companyInfo.district;
             }
@@ -694,6 +700,7 @@ module.exports = function createCreationRouter(context) {
             filteredData.targetBudget = {
               ...(existingFlyer.targetBudget || {}),
               district: district.trim(),
+              ...(district.trim() === ALL_DISTRICTS ? { propertyEstate: "" } : {}),
               ...(scheduledAt !== undefined ? { scheduledAt } : {}),
             };
           } else if (scheduledAt !== undefined) {

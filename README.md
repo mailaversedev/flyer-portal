@@ -80,6 +80,19 @@ Before deploying the mobile change:
 The mobile promotion screen currently requests the first 100 flyers; its lazy
 list/grid rendering is not network-level infinite scroll.
 
+## Flyer district targeting
+
+The target district starts empty. For merchant-created leaflets, queries and QR
+flyers, the API uses the company district only when the submitted target is
+empty. An explicitly selected district is retained. Selecting All Districts
+stores `ALL_DISTRICTS` and clears the targeted building. Event targeting uses
+its submitted value and does not inherit the company district.
+
+Release the mobile app with `ALL_DISTRICTS` support before offering this option.
+Older installed versions do not recognize it and may exclude these flyers from
+Nearby; releasing the new app alone does not update those installations.
+Existing empty targets are not migrated or interpreted as all districts.
+
 ## Merchant products
 
 The profile area has Profile and Products tabs. The Products tab opens the product
