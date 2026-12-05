@@ -1,6 +1,7 @@
 const express = require("express");
 const admin = require("firebase-admin");
 const bcrypt = require("bcryptjs");
+const { isValidOptionalPhoneNumber } = require("./auth/phoneNumber");
 
 const router = express.Router();
 const db = admin.firestore();
@@ -28,6 +29,7 @@ router.get("/profile", async (req, res) => {
       data: {
         id: userDoc.id,
         username: userData.username,
+        phoneNumber: userData.phoneNumber,
         displayName: userData.displayName,
         createdAt: userData.createdAt,
         isActive: userData.isActive,
@@ -49,7 +51,14 @@ router.get("/profile", async (req, res) => {
 router.put("/profile", async (req, res) => {
   try {
     const { userId } = req.user;
-    const { displayName, ...profileData } = req.body;
+    const { displayName, phoneNumber, ...profileData } = req.body;
+
+    if (phoneNumber !== undefined && !isValidOptionalPhoneNumber(phoneNumber)) {
+      return res.status(400).json({
+        success: false,
+        message: "Phone number must include a country code and contain at most 15 digits",
+      });
+    }
 
     const userRef = db.collection("users").doc(userId);
     const timestamp = new Date().toISOString();
@@ -70,6 +79,9 @@ router.put("/profile", async (req, res) => {
 
       if (displayName) {
         updates.displayName = displayName;
+      }
+      if (phoneNumber !== undefined) {
+        updates.phoneNumber = phoneNumber.trim();
       }
 
       const walletQuery = db

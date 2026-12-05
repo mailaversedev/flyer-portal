@@ -1,6 +1,7 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const { isValidOptionalPhoneNumber } = require("./phoneNumber");
 
 module.exports = function createRegisterRouter(context) {
   const {
@@ -19,7 +20,7 @@ module.exports = function createRegisterRouter(context) {
 
   router.post("/register", async (req, res) => {
     try {
-      const { username, password, email, sessionMode } = req.body;
+      const { username, password, email, phoneNumber, sessionMode } = req.body;
       const usesRotatingSession = sessionMode === ROTATING_SESSION_MODE;
       const normalizedUsername = username?.trim();
       const normalizedEmail = normalizeEmail(email);
@@ -35,6 +36,16 @@ module.exports = function createRegisterRouter(context) {
         return res.status(400).json({
           success: false,
           message: "A valid email address is required",
+        });
+      }
+
+      if (
+        phoneNumber !== undefined &&
+        !isValidOptionalPhoneNumber(phoneNumber)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Phone number must include a country code and contain at most 15 digits",
         });
       }
 
@@ -73,6 +84,7 @@ module.exports = function createRegisterRouter(context) {
       const userData = {
         username: normalizedUsername,
         email: normalizedEmail,
+        ...(phoneNumber?.trim() ? { phoneNumber: phoneNumber.trim() } : {}),
         password: hashedPassword,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
