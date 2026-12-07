@@ -1,9 +1,9 @@
+const { applicationDefault, initializeApp, getApps } = require("firebase-admin/app");
 const { getDb } = require("./config/firestore");
-const admin = require("firebase-admin");
 
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.applicationDefault(),
+if (!getApps().length) {
+  initializeApp({
+    credential: applicationDefault(),
     databaseURL: "https://flyer-genie.firebaseio.com",
   });
 }

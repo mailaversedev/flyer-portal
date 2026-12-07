@@ -1,6 +1,6 @@
+const { getMessaging } = require("firebase-admin/messaging");
 const { getDb } = require("../config/firestore");
 const express = require("express");
-const admin = require("firebase-admin");
 const { DEFAULT_FROM, createMailTransport } = require("../services/mailService");
 
 const { authenticateToken } = require("./auth");
@@ -194,7 +194,7 @@ router.post("/notification", authenticateToken, async (req, res) => {
       token: token,
     };
 
-    const response = await admin.messaging().send(message);
+    const response = await getMessaging().send(message);
 
     res.status(200).json({
       success: true,

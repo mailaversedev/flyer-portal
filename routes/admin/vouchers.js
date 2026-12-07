@@ -1,5 +1,5 @@
+const { getStorage } = require("firebase-admin/storage");
 const express = require("express");
-const admin = require("firebase-admin");
 const crypto = require("crypto");
 const multer = require("multer");
 
@@ -269,7 +269,7 @@ module.exports = function createVouchersRouter(context) {
     try {
       const prepared = prepareImport(req.body.items, req.files || [], req.body.importKey);
       const voucherRef = db.collection("vouchers").doc(req.params.voucherId);
-      const bucket = admin.storage().bucket();
+      const bucket = getStorage().bucket();
       const attemptId = crypto.randomUUID();
       const imagePaths = [];
       for (let index = 0; index < prepared.images.length; index += 1) {
@@ -306,7 +306,7 @@ module.exports = function createVouchersRouter(context) {
       const known = knownErrors[error.message];
       if (known && uploadedPaths.length) {
         try {
-          await Promise.all(uploadedPaths.map((path) => admin.storage().bucket().file(path).delete()));
+          await Promise.all(uploadedPaths.map((path) => getStorage().bucket().file(path).delete()));
           uploadedPaths = [];
         } catch (cleanupError) {
           console.error("Could not clean up rejected private voucher uploads:", uploadedPaths, cleanupError);

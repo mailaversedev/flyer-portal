@@ -43,14 +43,14 @@ test("legacy and bulk claims coexist without duplicating or exceeding coupon lim
   };
   const firestore = () => db;
   firestore.FieldValue = { increment: (value) => ({ __increment: value }) };
-  const adminPath = require.resolve("firebase-admin");
+  const adminPath = require.resolve("firebase-admin/firestore");
   const dbPath = require.resolve("../config/firestore");
   const savedDb = require.cache[dbPath];
   require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { getDb: () => db } };
   const routerPath = require.resolve("../routes/coupon");
   const savedAdmin = require.cache[adminPath];
   const savedRouter = require.cache[routerPath];
-  require.cache[adminPath] = { id: adminPath, filename: adminPath, loaded: true, exports: { firestore } };
+  require.cache[adminPath] = { id: adminPath, filename: adminPath, loaded: true, exports: { FieldValue: firestore.FieldValue } };
   delete require.cache[routerPath];
   try {
     const router = require(routerPath);

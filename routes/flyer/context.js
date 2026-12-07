@@ -1,5 +1,4 @@
 const { getDb } = require("../../config/firestore");
-const admin = require("firebase-admin");
 
 const db = getDb();
 const MAILAVERSE_COMPANY_NAME = "Mailaverse";
@@ -9,7 +8,6 @@ const MAILAVERSE_COMPANY_ICON =
 const roundMoneyAmount = (value) => Math.round(Number(value) * 100) / 100;
 
 module.exports = {
-  admin,
   db,
   MAILAVERSE_COMPANY_NAME,
   MAILAVERSE_COMPANY_ICON,

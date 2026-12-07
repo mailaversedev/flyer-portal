@@ -1,6 +1,6 @@
+const { applicationDefault, initializeApp, getApps, getApp } = require("firebase-admin/app");
 const { DATABASE_ID, getDb } = require("../config/firestore");
 const bcrypt = require("bcryptjs");
-const admin = require("firebase-admin");
 
 const FIREBASE_DATABASE_URL = "https://flyer-genie.firebaseio.com";
 const DEFAULT_LOCALE = "en";
@@ -68,12 +68,12 @@ const getOption = (args, key, envKey, fallback = "") => {
 };
 
 const ensureFirebase = () => {
-  if (admin.apps.length > 0) {
-    return admin.app();
+  if (getApps().length > 0) {
+    return getApp();
   }
 
-  return admin.initializeApp({
-    credential: admin.credential.applicationDefault(),
+  return initializeApp({
+    credential: applicationDefault(),
     databaseURL: FIREBASE_DATABASE_URL,
   });
 };

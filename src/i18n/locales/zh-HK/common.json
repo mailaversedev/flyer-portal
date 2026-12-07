@@ -658,7 +658,12 @@
     "downloadRate": "下載 (%)",
     "convertedRate": "轉換 (%)",
     "couponEngagementError": "無法載入優惠券轉換數據，請稍後再試。",
-    "noCampaigns": "找不到活動"
+    "noCampaigns": "找不到活動",
+    "searchCampaigns": "搜尋活動標題",
+    "noSearchResults": "找不到符合的活動",
+    "searchError": "活動搜尋失敗，請重試。",
+    "searchLoadMore": "載入更多結果",
+    "searchRetry": "重試搜尋"
   },
   "creation": {
     "back": "返回",

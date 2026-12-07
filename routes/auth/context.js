@@ -1,6 +1,5 @@
 const { getDb } = require("../../config/firestore");
 const jwt = require("jsonwebtoken");
-const admin = require("firebase-admin");
 
 const { DEFAULT_FROM, createMailTransport } = require("../../services/mailService");
 const {

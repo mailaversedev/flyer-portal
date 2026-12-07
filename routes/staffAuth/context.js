@@ -1,5 +1,4 @@
 const { getDb } = require("../../config/firestore");
-const admin = require("firebase-admin");
 
 const { authenticateToken } = require("../auth");
 const { INITIAL_COMPANY_TOKENS } = require("../../config/billingConfig");

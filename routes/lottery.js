@@ -1,7 +1,7 @@
+const { FieldValue } = require("firebase-admin/firestore");
 const { getDb } = require("../config/firestore");
 const express = require("express");
 const { v4: uuidv4 } = require("uuid");
-const admin = require("firebase-admin");
 
 const { authenticateToken } = require("./auth");
 const { calculateLotteryMetricsFromHkd } = require("../config/lotteryConfig");
@@ -346,8 +346,8 @@ async function claimLottery(req, res) {
       if (flyer.companyId && statsRef) {
         if (statsDoc.exists) {
           transaction.update(statsRef, {
-            claimCount: admin.firestore.FieldValue.increment(1),
-            totalReward: admin.firestore.FieldValue.increment(reward),
+            claimCount: FieldValue.increment(1),
+            totalReward: FieldValue.increment(reward),
             updatedAt: new Date().toISOString(),
           });
         } else {
@@ -366,9 +366,9 @@ async function claimLottery(req, res) {
       const flyerType = flyer.type || "unknown";
       if (userStatsDoc.exists) {
         transaction.update(userStatsRef, {
-          claimCount: admin.firestore.FieldValue.increment(1),
-          totalReward: admin.firestore.FieldValue.increment(reward),
-          [`flyerTypes.${flyerType}`]: admin.firestore.FieldValue.increment(1),
+          claimCount: FieldValue.increment(1),
+          totalReward: FieldValue.increment(reward),
+          [`flyerTypes.${flyerType}`]: FieldValue.increment(1),
           updatedAt: new Date().toISOString(),
         });
       } else {

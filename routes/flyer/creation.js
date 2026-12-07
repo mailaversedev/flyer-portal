@@ -1,4 +1,5 @@
 const express = require("express");
+const { FieldValue } = require("firebase-admin/firestore");
 
 const { authenticateToken } = require("../auth");
 const { prepareEventEdit } = require("./eventEdit");
@@ -20,7 +21,6 @@ const {
 
 module.exports = function createCreationRouter(context) {
   const {
-    admin,
     db,
     MAILAVERSE_COMPANY_NAME,
     MAILAVERSE_COMPANY_ICON,
@@ -459,15 +459,15 @@ module.exports = function createCreationRouter(context) {
         if (statsRef) {
           if (statsDoc && statsDoc.exists) {
             const statsUpdate = {
-              flyerCount: admin.firestore.FieldValue.increment(1),
+              flyerCount: FieldValue.increment(1),
               updatedAt: new Date().toISOString(),
             };
 
             if (!noReward) {
               statsUpdate.totalClaimCount =
-                admin.firestore.FieldValue.increment(maxUsers);
+                FieldValue.increment(maxUsers);
               statsUpdate.totalEventMoney =
-                admin.firestore.FieldValue.increment(finalPool);
+                FieldValue.increment(finalPool);
             }
 
             transaction.update(statsRef, statsUpdate);

@@ -1,5 +1,6 @@
+const { getMessaging } = require("firebase-admin/messaging");
+const { FieldValue, FieldPath, Timestamp } = require("firebase-admin/firestore");
 const { getDb } = require("../config/firestore");
-const admin = require("firebase-admin");
 
 const db = getDb();
 
@@ -37,11 +38,11 @@ function shouldProcessFlyerJobsInline() {
 function getJobExpiryTimestamp() {
   const expiryDate = new Date();
   expiryDate.setDate(expiryDate.getDate() + NOTIFICATION_JOB_RETENTION_DAYS);
-  return admin.firestore.Timestamp.fromDate(expiryDate);
+  return Timestamp.fromDate(expiryDate);
 }
 
 function getJobLeaseExpiryTimestamp() {
-  return admin.firestore.Timestamp.fromMillis(Date.now() + FLYER_JOB_LEASE_MS);
+  return Timestamp.fromMillis(Date.now() + FLYER_JOB_LEASE_MS);
 }
 
 function getEventTitleByFlyerType(type) {
@@ -249,7 +250,7 @@ async function removeInvalidTokenFromUsers(token, userIds) {
     chunk.forEach((userId) => {
       const userRef = db.collection("users").doc(userId);
       batch.update(userRef, {
-        fcmTokens: admin.firestore.FieldValue.arrayRemove(token),
+        fcmTokens: FieldValue.arrayRemove(token),
         updatedAt: timestamp,
       });
     });
@@ -295,8 +296,8 @@ async function claimFlyerJob(jobRef) {
       workerId: getWorkerId(),
       updatedAt: now,
       attempts: attempts + 1,
-      error: admin.firestore.FieldValue.delete(),
-      completedAt: admin.firestore.FieldValue.delete(),
+      error: FieldValue.delete(),
+      completedAt: FieldValue.delete(),
     });
 
     return {
@@ -332,9 +333,9 @@ async function markFlyerJobAsFailed(jobId, errorMessage) {
         updatedAt: getCurrentIsoTimestamp(),
         lastFailedAt: getCurrentIsoTimestamp(),
         expiresAt: getJobExpiryTimestamp(),
-        leaseExpiresAt: admin.firestore.FieldValue.delete(),
-        lastHeartbeatAt: admin.firestore.FieldValue.delete(),
-        workerId: admin.firestore.FieldValue.delete(),
+        leaseExpiresAt: FieldValue.delete(),
+        lastHeartbeatAt: FieldValue.delete(),
+        workerId: FieldValue.delete(),
       },
       { merge: true },
     );
@@ -362,7 +363,7 @@ async function findNextQueuedFlyerJobId() {
 
   const staleProcessingSnapshot = await db
     .collection(FLYER_JOB_COLLECTION)
-    .where("leaseExpiresAt", "<=", admin.firestore.Timestamp.now())
+    .where("leaseExpiresAt", "<=", Timestamp.now())
     .orderBy("leaseExpiresAt", "asc")
     .limit(1)
     .get();
@@ -400,7 +401,7 @@ async function processFlyerJob(jobId) {
   do {
     let usersQuery = db
       .collection("users")
-      .orderBy(admin.firestore.FieldPath.documentId())
+      .orderBy(FieldPath.documentId())
       .limit(USER_PAGE_SIZE);
     if (lastProcessedUserId) {
       usersQuery = usersQuery.startAfter(lastProcessedUserId);
@@ -470,7 +471,7 @@ async function processFlyerJob(jobId) {
       };
 
       const batchResponse =
-        await admin.messaging().sendEachForMulticast(message);
+        await getMessaging().sendEachForMulticast(message);
 
       successCount += batchResponse.successCount;
       failureCount += batchResponse.failureCount;
@@ -537,9 +538,9 @@ async function processFlyerJob(jobId) {
     completedAt: getCurrentIsoTimestamp(),
     updatedAt: getCurrentIsoTimestamp(),
     expiresAt: getJobExpiryTimestamp(),
-    leaseExpiresAt: admin.firestore.FieldValue.delete(),
-    lastHeartbeatAt: admin.firestore.FieldValue.delete(),
-    workerId: admin.firestore.FieldValue.delete(),
+    leaseExpiresAt: FieldValue.delete(),
+    lastHeartbeatAt: FieldValue.delete(),
+    workerId: FieldValue.delete(),
   });
 
   return true;
@@ -637,7 +638,7 @@ async function processQueuedFlyerJobs(maxJobs = 3) {
 }
 
 async function cleanupExpiredFlyerJobs(maxDelete = 500) {
-  const nowTs = admin.firestore.Timestamp.now();
+  const nowTs = Timestamp.now();
   const snapshot = await db
     .collection(FLYER_JOB_COLLECTION)
     .where("expiresAt", "<=", nowTs)

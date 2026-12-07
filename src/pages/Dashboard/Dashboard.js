@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import PromotionalBanner from "../../components/Dashboard/PromotionalBanner";
 import BudgetCard from "../../components/Dashboard/BudgetCard";
@@ -8,10 +8,45 @@ import CampaignTable from "../../components/Dashboard/CampaignTable";
 import ApiService from "../../services/ApiService";
 import { tokensToHkd } from "../../config/billingConfig";
 import { campaignCoupons, couponConversionRate, couponDownloadRate, formatRate, grabbedRate } from "../../utils/CampaignMetrics";
+import DashboardSearchContext from "../../components/Layout/DashboardSearchContext";
 import "./Dashboard.css";
+
+const TAB_TYPES = { read: "leaflet", survey: "query", scan: "qr" };
+
+function formatCampaign(flyer, engagement, nowMs = Date.now()) {
+  const lottery = flyer.lottery || {};
+  const type = flyer.type || "";
+  let status = flyer.status === "active" ? "Live" : "Inactive";
+  if (flyer.status === "active" && flyer.scheduledAt &&
+      new Date(flyer.scheduledAt).getTime() > nowMs) status = "Scheduled";
+  return {
+    id: flyer.id,
+    flyerType: type,
+    thumbnail: flyer.coverPhoto || "📄",
+    adTitle: flyer.header || `Promotion ${flyer.id.substr(0, 6)}`,
+    status,
+    adType: type.charAt(0).toUpperCase() + type.slice(1),
+    totalReached: lottery.userReached || 0,
+    browseRate: formatRate(grabbedRate(lottery)),
+    totalBudget: lottery.pool ? `HK$${tokensToHkd(lottery.pool).toFixed(2)}` : "-",
+    remainingPool: lottery.remaining ? `HK$${tokensToHkd(lottery.remaining).toFixed(2)}` : "-",
+    costPerBrowse: "-",
+    downloadRate: formatRate(couponDownloadRate(campaignCoupons(flyer))),
+    convertedRate: formatRate(engagement ? couponConversionRate(engagement[flyer.id]) : null),
+  };
+}
 
 const Dashboard = () => {
   const { t } = useTranslation();
+  const { query } = useContext(DashboardSearchContext);
+  const searchQuery = query.trim();
+  const [activeTab, setActiveTab] = useState("read");
+  const [searchData, setSearchData] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState(false);
+  const [searchEngagementError, setSearchEngagementError] = useState(false);
+  const [nextCursor, setNextCursor] = useState(null);
+  const searchVersion = useRef(0);
   const [campaignData, setCampaignData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [engagementError, setEngagementError] = useState(false);
@@ -23,6 +58,58 @@ const Dashboard = () => {
   useEffect(() => {
     fetchCampaigns();
   }, []);
+
+  useEffect(() => {
+    const versionRef = searchVersion;
+    const version = ++versionRef.current;
+    setSearchData([]);
+    setNextCursor(null);
+    setSearchError(false);
+    setSearchEngagementError(false);
+    if (!searchQuery) {
+      setSearchLoading(false);
+      return undefined;
+    }
+    setSearchLoading(true);
+    const timer = setTimeout(() => loadSearchPage(searchQuery, TAB_TYPES[activeTab], null, version), 400);
+    return () => {
+      clearTimeout(timer);
+      versionRef.current++;
+    };
+  }, [searchQuery, activeTab]);
+
+  const loadSearchPage = async (term, type, cursor, version) => {
+    setSearchLoading(true);
+    setSearchError(false);
+    try {
+      const response = await ApiService.searchCampaigns(term, type, cursor);
+      if (!response.success || !Array.isArray(response.data) || !response.pagination) {
+        throw new Error("Invalid campaign search response");
+      }
+      if (searchVersion.current !== version) return;
+      let engagement = {};
+      if (response.data.length) {
+        try {
+          const result = await ApiService.getCampaignCouponEngagement(response.data.map((flyer) => flyer.id));
+          if (!result.success || !result.data) throw new Error("Invalid campaign engagement response");
+          engagement = result.data;
+        } catch (error) {
+          console.error("Failed to fetch search campaign engagement", error);
+          engagement = null;
+          if (searchVersion.current === version) setSearchEngagementError(true);
+        }
+      }
+      if (searchVersion.current !== version) return;
+      const formatted = response.data.map((flyer) => formatCampaign(flyer, engagement));
+      setSearchData((previous) => cursor ? [...previous, ...formatted] : formatted);
+      setNextCursor(response.pagination.nextCursor || null);
+    } catch (error) {
+      console.error("Failed to search campaigns", error);
+      if (searchVersion.current === version) setSearchError(true);
+    } finally {
+      if (searchVersion.current === version) setSearchLoading(false);
+    }
+  };
 
   const fetchCampaigns = async () => {
     try {
@@ -96,39 +183,7 @@ const Dashboard = () => {
             count++;
           }
 
-          const downloadRateVal = couponDownloadRate(coupons);
-          const conversionRateVal = engagement
-            ? couponConversionRate(engagement[flyer.id])
-            : null;
-
-          let statusLabel = flyer.status === "active" ? "Live" : "Inactive";
-          if (
-            flyer.status === "active" &&
-            flyer.scheduledAt &&
-            new Date(flyer.scheduledAt).getTime() > nowMs
-          ) {
-            statusLabel = "Scheduled";
-          }
-
-          return {
-            id: flyer.id,
-            flyerType: flyer.type,
-            thumbnail: flyer?.coverPhoto || "📄",
-            adTitle: flyer.header || `Promotion ${flyer.id.substr(0, 6)}`,
-            status: statusLabel,
-            adType: flyer.type.charAt(0).toUpperCase() + flyer.type.slice(1),
-            totalReached: lottery.userReached || 0,
-            browseRate: formatRate(browseRateVal),
-            totalBudget: lottery.pool
-              ? `HK$${tokensToHkd(lottery.pool).toFixed(2)}`
-              : "-",
-            remainingPool: lottery.remaining
-              ? `HK$${tokensToHkd(lottery.remaining).toFixed(2)}`
-              : "-",
-            costPerBrowse: "-",
-            downloadRate: formatRate(downloadRateVal),
-            convertedRate: formatRate(conversionRateVal),
-          };
+          return formatCampaign(flyer, engagement, nowMs);
         });
 
         setMetrics({
@@ -165,8 +220,21 @@ const Dashboard = () => {
       </div>
 
       <div className="dashboard-table">
-        {engagementError && <p role="alert">{t("dashboard.couponEngagementError")}</p>}
-        <CampaignTable campaignData={campaignData} loading={loading} />
+        {(searchQuery ? searchEngagementError : engagementError) && <p role="alert">{t("dashboard.couponEngagementError")}</p>}
+        {searchQuery && searchError && <p role="alert">{t("dashboard.searchError")}</p>}
+        <CampaignTable
+          campaignData={searchQuery ? searchData : campaignData}
+          loading={searchQuery ? searchLoading : loading}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          searching={Boolean(searchQuery)}
+          searchError={searchError}
+        />
+        {searchQuery && (nextCursor || searchError) && !searchLoading && (
+          <button className="dashboard-search-more" type="button" onClick={() => loadSearchPage(searchQuery, TAB_TYPES[activeTab], nextCursor, searchVersion.current)}>
+            {t(searchError ? "dashboard.searchRetry" : "dashboard.searchLoadMore")}
+          </button>
+        )}
       </div>
     </div>
   );

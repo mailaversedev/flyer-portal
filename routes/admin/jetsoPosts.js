@@ -1,8 +1,8 @@
+const { getStorage } = require("firebase-admin/storage");
 const express = require("express");
 const multer = require("multer");
 const sharp = require("sharp");
 const { randomUUID } = require("node:crypto");
-const admin = require("firebase-admin");
 const { MAILAVERSE_ORGANIZER } = require("../../src/utils/EventCreationUtil");
 const {
   PostValidationError, normalizeDraft, publicContent, previewHtml, hasBodyContent,
@@ -35,7 +35,7 @@ const checkPost = (snapshot) => {
 };
 
 module.exports = function createJetsoPostsRouter({
-  db, bucket = () => admin.storage().bucket("flyer-genie.firebasestorage.app"),
+  db, bucket = () => getStorage().bucket("flyer-genie.firebasestorage.app"),
 }) {
   const router = express.Router();
   router.use("/jetso-posts", (req, res, next) => {

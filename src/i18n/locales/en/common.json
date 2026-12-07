@@ -656,7 +656,12 @@
     "downloadRate": "Download (%)",
     "convertedRate": "Converted (%)",
     "couponEngagementError": "Coupon conversion data could not be loaded. Please try again later.",
-    "noCampaigns": "No campaigns found"
+    "noCampaigns": "No campaigns found",
+    "searchCampaigns": "Search campaign titles",
+    "noSearchResults": "No matching campaigns found",
+    "searchError": "Campaign search failed. Please try again.",
+    "searchLoadMore": "Load more results",
+    "searchRetry": "Retry search"
   },
   "creation": {
     "back": "Back",

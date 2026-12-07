@@ -349,6 +349,12 @@ class ApiService {
     return this.makeRequest(`/api/flyers?${queryString}`);
   }
 
+  static async searchCampaigns(query, type, cursor = null) {
+    const params = new URLSearchParams({ q: query, type });
+    if (cursor) params.set("cursor", cursor);
+    return this.makeRequest(`/api/merchant/campaigns/search?${params.toString()}`);
+  }
+
   static async getAdminUsers(options = {}) {
     const {
       limit = 20,

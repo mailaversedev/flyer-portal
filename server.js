@@ -1,7 +1,7 @@
+const { applicationDefault, cert, initializeApp } = require("firebase-admin/app");
 const { getDb } = require("./config/firestore");
 const path = require("path");
 const express = require("express");
-const admin = require("firebase-admin");
 
 const fs = require("fs");
 
@@ -11,13 +11,13 @@ let credential;
 
 if (fs.existsSync(serviceAccountPath)) {
   console.log("Using service account from flyer-genie.json");
-  credential = admin.credential.cert(serviceAccountPath);
+  credential = cert(serviceAccountPath);
 } else {
   console.log("Using application default credentials");
-  credential = admin.credential.applicationDefault();
+  credential = applicationDefault();
 }
 
-admin.initializeApp({
+initializeApp({
   credential: credential,
   databaseURL: "https://flyer-genie.firebaseio.com",
   storageBucket: "flyer-genie.firebasestorage.app",

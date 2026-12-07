@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Search, Bell, LogOut } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +10,7 @@ import i18n, {
   normalizeLocale,
 } from "../../i18n";
 import { getStoredUser, isSuperAdmin } from "../../utils/AuthUtil";
+import DashboardSearchContext from "../Layout/DashboardSearchContext";
 
 import "./Header.css";
 
@@ -17,6 +18,7 @@ const Header = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { query, setQuery } = useContext(DashboardSearchContext);
   const [company, setCompany] = useState(null);
   const [user, setUser] = useState(() => getStoredUser());
   const [selectedLocale, setSelectedLocale] = useState(
@@ -135,14 +137,20 @@ const Header = () => {
         <h1 className="page-title">{getPageTitle()}</h1>
       </div>
       <div className="header-center">
+        {(location.pathname === "/" || location.pathname === "/dashboard") && !isSuperAdmin() && (
         <div className="search-container">
           <Search className="search-icon" size={20} />
           <input
             type="text"
-            placeholder={t("common.searchPlaceholder")}
+            placeholder={t("dashboard.searchCampaigns")}
+            aria-label={t("dashboard.searchCampaigns")}
             className="search-input"
+            maxLength={100}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
           />
         </div>
+        )}
       </div>
       <div className="header-right">
         <div className="locale-switcher">

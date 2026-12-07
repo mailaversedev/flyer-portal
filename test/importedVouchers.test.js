@@ -162,7 +162,7 @@ test("fingerprints pairings and serializes concurrent imports", async () => {
 
 test("admin multipart import keeps voucher private until stock commits and handles retry", async () => {
   const { db, docs } = fakeFirestore();
-  const adminPath = require.resolve("firebase-admin");
+  const adminPath = require.resolve("firebase-admin/storage");
   const publicPath = require.resolve("../routes/voucher");
   const routerPath = require.resolve("../routes/admin/vouchers");
   const saved = new Map([adminPath, publicPath, routerPath].map((path) => [path, require.cache[path]]));
@@ -170,7 +170,7 @@ test("admin multipart import keeps voucher private until stock commits and handl
   process.env.VOUCHER_IMAGE_ENCRYPTION_KEY = Buffer.alloc(32, 3).toString("base64");
   const objects = new Map();
   require.cache[adminPath] = { id: adminPath, filename: adminPath, loaded: true, exports: {
-    storage: () => ({ bucket: () => ({ file: (path) => ({
+    getStorage: () => ({ bucket: () => ({ file: (path) => ({
       save: async (buffer) => objects.set(path, buffer),
       delete: async () => objects.delete(path),
     }) }) }),
@@ -239,7 +239,7 @@ test("admin multipart import keeps voucher private until stock commits and handl
 
 test("redeems concurrent imported stock once, refunds on failure, and authorizes private images", async () => {
   const { db, docs } = fakeFirestore();
-  const adminPath = require.resolve("firebase-admin");
+  const adminPath = require.resolve("firebase-admin/storage");
   const helpersPath = require.resolve("../routes/payment/helpers");
   const authPath = require.resolve("../routes/auth");
   const routerPath = require.resolve("../routes/payment/voucherRoutes");
@@ -249,7 +249,7 @@ test("redeems concurrent imported stock once, refunds on failure, and authorizes
   const image = Buffer.from("private data");
   const encrypted = encryptImage(image);
   require.cache[adminPath] = { id: adminPath, filename: adminPath, loaded: true, exports: {
-    storage: () => ({ bucket: () => ({ file: () => ({ download: async () => [encrypted] }) }) }),
+    getStorage: () => ({ bucket: () => ({ file: () => ({ download: async () => [encrypted] }) }) }),
   } };
   require.cache[helpersPath] = { id: helpersPath, filename: helpersPath, loaded: true, exports: {
     db, buildAssignedVoucherNumber: () => "N001", generateTransactionId: () => "tx",

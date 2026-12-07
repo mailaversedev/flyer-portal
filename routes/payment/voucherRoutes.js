@@ -1,5 +1,5 @@
+const { getStorage } = require("firebase-admin/storage");
 const express = require("express");
-const admin = require("firebase-admin");
 
 const { authenticateToken } = require("../auth");
 const { decryptImage, itemId } = require("../../services/importedVouchers");
@@ -87,7 +87,7 @@ router.get("/redeemed-vouchers/:redemptionId/image", authenticateToken, async (r
     if (!redemption.exists || data.userId !== req.user.userId || !data.importedImagePath) {
       return res.status(404).json({ success: false, message: "Voucher image not found" });
     }
-    const [encryptedImage] = await admin.storage().bucket().file(data.importedImagePath).download();
+    const [encryptedImage] = await getStorage().bucket().file(data.importedImagePath).download();
     const image = decryptImage(encryptedImage);
     res.set("Content-Type", data.importedImageType);
     res.set("Cache-Control", "private, no-store");

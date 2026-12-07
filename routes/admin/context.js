@@ -1,5 +1,5 @@
+const { FieldPath } = require("firebase-admin/firestore");
 const { getDb } = require("../../config/firestore");
-const admin = require("firebase-admin");
 
 const db = getDb();
 
@@ -82,7 +82,7 @@ const commitDeleteRefsInChunks = async (refs, chunkSize = 450) => {
 const buildAudienceQuery = ({ collectionName, direction, limit, cursor }) => {
   let query = db
     .collection(collectionName)
-    .orderBy(admin.firestore.FieldPath.documentId(), direction)
+    .orderBy(FieldPath.documentId(), direction)
     .limit(limit + 1);
 
   if (cursor?.id) {
@@ -160,7 +160,6 @@ const fetchAudienceSegment = async ({ source, direction, limit, cursor }) => {
 };
 
 module.exports = {
-  admin,
   db,
   DEFAULT_LIMIT,
   MAX_LIMIT,

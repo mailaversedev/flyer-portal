@@ -1,5 +1,6 @@
+const { applicationDefault, initializeApp } = require("firebase-admin/app");
+const { FieldPath } = require("firebase-admin/firestore");
 const { DATABASE_ID, getDb } = require("../config/firestore");
-const admin = require("firebase-admin");
 
 function scheduledAtForFlyer(flyer) {
   const value = flyer.scheduledAt || flyer.targetBudget?.scheduledAt || flyer.createdAt;
@@ -13,7 +14,7 @@ async function backfillFlyerScheduledAt(db, { apply = false, log = console.log }
   const counts = { scanned: 0, changed: 0, unchanged: 0, invalid: 0 };
   let cursor;
   while (true) {
-    let query = db.collection("flyers").orderBy(admin.firestore.FieldPath.documentId()).limit(200);
+    let query = db.collection("flyers").orderBy(FieldPath.documentId()).limit(200);
     if (cursor) query = query.startAfter(cursor);
     const snapshot = await query.get();
     for (const doc of snapshot.docs) {
@@ -70,7 +71,7 @@ if (require.main === module) {
   } else {
     const projectId = projectArg.slice("--project=".length);
     const apply = args.includes("--apply");
-    admin.initializeApp({ projectId, credential: admin.credential.applicationDefault() });
+    initializeApp({ projectId, credential: applicationDefault() });
     console.log(`Project: ${projectId}; database: ${DATABASE_ID}; mode: ${apply ? "APPLY" : "DRY RUN"}`);
     backfillFlyerScheduledAt(getDb(), { apply })
       .then((counts) => {

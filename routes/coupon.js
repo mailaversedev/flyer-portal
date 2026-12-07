@@ -1,6 +1,6 @@
+const { FieldValue } = require("firebase-admin/firestore");
 const { getDb } = require("../config/firestore");
 const express = require("express");
-const admin = require("firebase-admin");
 const {
   encodeCursor,
   getCursorSnapshot,
@@ -94,7 +94,7 @@ async function claimCoupons(req, res, selectedCouponId) {
       });
       if (claimed.length) {
         const count = claimed.length;
-        const statsUpdate = { couponDownloadCount: admin.firestore.FieldValue.increment(count), updatedAt: timestamp };
+        const statsUpdate = { couponDownloadCount: FieldValue.increment(count), updatedAt: timestamp };
         if (userStats.exists) transaction.update(userStatsRef, statsUpdate);
         else transaction.set(userStatsRef, { year, month, claimCount: 0, totalReward: 0, flyerTypes: {}, couponDownloadCount: count, createdAt: timestamp, updatedAt: timestamp });
         if (companyStatsRef) {
@@ -274,7 +274,7 @@ router.post("/claim", async (req, res) => {
 
       if (userStatsDoc.exists) {
         transaction.update(userStatsRef, {
-          couponDownloadCount: admin.firestore.FieldValue.increment(1),
+          couponDownloadCount: FieldValue.increment(1),
           updatedAt: new Date().toISOString(),
         });
       } else {
@@ -293,7 +293,7 @@ router.post("/claim", async (req, res) => {
       if (companyStatsRef) {
         if (companyStatsDoc && companyStatsDoc.exists) {
           transaction.update(companyStatsRef, {
-            couponDownloadCount: admin.firestore.FieldValue.increment(1),
+            couponDownloadCount: FieldValue.increment(1),
             updatedAt: new Date().toISOString(),
           });
         } else {

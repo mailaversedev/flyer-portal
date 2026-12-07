@@ -1,6 +1,5 @@
 const { getDb } = require("../../config/firestore");
 const { v4: uuidv4 } = require("uuid");
-const admin = require("firebase-admin");
 
 const db = getDb();
 const NUMERIC_SEGMENT_REGEX = /^\d+$/;

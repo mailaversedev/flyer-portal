@@ -1,6 +1,6 @@
+const { FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { getDb } = require("../config/firestore");
 const crypto = require("crypto");
-const admin = require("firebase-admin");
 
 const { DEFAULT_FROM, createMailTransport, htmlToText } = require("./mailService");
 
@@ -36,7 +36,7 @@ function getWorkerId() {
 }
 
 function getJobLeaseExpiryTimestamp() {
-  return admin.firestore.Timestamp.fromMillis(Date.now() + CRM_EMAIL_JOB_LEASE_MS);
+  return Timestamp.fromMillis(Date.now() + CRM_EMAIL_JOB_LEASE_MS);
 }
 
 function hashRecipientEmail(email) {
@@ -259,8 +259,8 @@ async function claimCrmEmailCampaign(campaignRef) {
       leaseExpiresAt: getJobLeaseExpiryTimestamp(),
       workerId: getWorkerId(),
       updatedAt: now,
-      lastError: admin.firestore.FieldValue.delete(),
-      completedAt: admin.firestore.FieldValue.delete(),
+      lastError: FieldValue.delete(),
+      completedAt: FieldValue.delete(),
     });
 
     return {
@@ -291,9 +291,9 @@ async function markCrmEmailCampaignAsFailed(campaignId, errorMessage) {
         lastError: errorMessage || "Unknown CRM email campaign failure",
         updatedAt: getCurrentIsoTimestamp(),
         lastFailedAt: getCurrentIsoTimestamp(),
-        leaseExpiresAt: admin.firestore.FieldValue.delete(),
-        lastHeartbeatAt: admin.firestore.FieldValue.delete(),
-        workerId: admin.firestore.FieldValue.delete(),
+        leaseExpiresAt: FieldValue.delete(),
+        lastHeartbeatAt: FieldValue.delete(),
+        workerId: FieldValue.delete(),
       },
       { merge: true },
     );
@@ -312,7 +312,7 @@ async function findNextQueuedCrmEmailCampaignId() {
 
   const staleSnapshot = await db
     .collection(CRM_EMAIL_CAMPAIGNS_COLLECTION)
-    .where("leaseExpiresAt", "<=", admin.firestore.Timestamp.now())
+    .where("leaseExpiresAt", "<=", Timestamp.now())
     .limit(1)
     .get();
 
@@ -405,7 +405,7 @@ async function processCrmEmailCampaign(campaignId) {
           attempts: (Number(recipient.attempts) || 0) + 1,
           sentAt: now,
           updatedAt: now,
-          lastError: admin.firestore.FieldValue.delete(),
+          lastError: FieldValue.delete(),
         });
         batchSentCount += 1;
         return;
@@ -442,9 +442,9 @@ async function processCrmEmailCampaign(campaignId) {
       sentCount,
       failedCount,
       completedAt: getCurrentIsoTimestamp(),
-      leaseExpiresAt: admin.firestore.FieldValue.delete(),
-      lastHeartbeatAt: admin.firestore.FieldValue.delete(),
-      workerId: admin.firestore.FieldValue.delete(),
+      leaseExpiresAt: FieldValue.delete(),
+      lastHeartbeatAt: FieldValue.delete(),
+      workerId: FieldValue.delete(),
       updatedAt: getCurrentIsoTimestamp(),
     },
     { merge: true },

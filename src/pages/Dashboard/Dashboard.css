@@ -26,6 +26,20 @@
   margin-top: 32px;
 }
 
+.dashboard-search-more {
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: 1px solid #4b5563;
+  border-radius: 8px;
+  background: #374151;
+  color: #fff;
+  cursor: pointer;
+}
+
+.dashboard-search-more:hover {
+  background: #4b5563;
+}
+
 /* Responsive design */
 @media (max-width: 1400px) {
   .dashboard-grid {

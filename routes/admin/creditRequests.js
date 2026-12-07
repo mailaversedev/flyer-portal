@@ -3,7 +3,7 @@ const express = require("express");
 const { ensureCompanyWalletInTransaction } = require("../../services/companyWalletService");
 
 module.exports = function createCreditRequestsRouter(context) {
-  const { admin, db } = context;
+  const { db } = context;
 
   const router = express.Router();
 
@@ -98,7 +98,7 @@ module.exports = function createCreditRequestsRouter(context) {
 
         const txRef = db.collection("transactions").doc();
         transaction.set(txRef, {
-          transactionId: admin.firestore.AutoId ? admin.firestore.AutoId() : txRef.id,
+          transactionId: txRef.id,
           userId: requestData.userId,
           walletId: walletRef.id,
           companyId: companyId || null,

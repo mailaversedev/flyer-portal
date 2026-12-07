@@ -67,6 +67,43 @@ cutover and account for writes made since the migration snapshot. Migration
 does not automatically copy indexes or database settings. Until deployment,
 the existing production processes continue using their current database.
 
+## Dashboard campaign search
+
+The dashboard header searches the current merchant's campaign titles in
+`flyers`, restricted to the active campaign tab. Search results are paginated
+and do not change the dashboard summary cards. The server verifies the staff
+account and obtains its company from Firestore; clients cannot choose a company.
+
+Search uses Firestore Enterprise text matching, not arbitrary substring or
+prefix matching. It searches terms in the `header` field, including campaigns
+outside the initial 100. Firestore's text index language and tokenization affect
+English and Chinese results; verify representative titles in both languages
+before enabling the feature. Results are ordered by `createdAt` and document
+ID, descending; documents without `createdAt` cannot be reliably paginated.
+
+Before deploying, create a **text** index for collection group `flyers`, field
+`header`, in `mailaverse-enterprise`, and wait for it to be ready. For example,
+the following creates an English-language index; validate its behavior for
+Traditional Chinese and select the appropriate index language for the data.
+This requires a recent Google Cloud CLI that supports text search indexes; use
+the Cloud console if the installed CLI does not support these flags.
+
+```bash
+gcloud firestore indexes composite create \
+  --project=flyer-genie \
+  --database=mailaverse-enterprise \
+  --collection-group=flyers \
+  --field-config='field-path=header,search-config={"text-spec":{"index-specs":[{"index-type":"tokenized","match-type":"match-globally"}]}}' \
+  --search-index-options=text-language=en \
+  --async
+```
+
+Index creation incurs Firestore charges. Search also loads lottery data and
+campaign coupon engagement; the existing engagement endpoint scans matching
+company claims, so search frequency and claim history affect read costs.
+The SDK upgrade to Firebase Admin 14 requires Node.js 22 or newer; this project
+declares Node.js 24.
+
 ## Mobile flyer ordering and backfill
 
 The mobile API can order flyers by `scheduledAt` descending. For an unscheduled

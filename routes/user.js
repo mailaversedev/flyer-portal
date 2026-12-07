@@ -1,6 +1,6 @@
+const { FieldValue } = require("firebase-admin/firestore");
 const { getDb } = require("../config/firestore");
 const express = require("express");
-const admin = require("firebase-admin");
 const bcrypt = require("bcryptjs");
 const { isValidOptionalPhoneNumber } = require("./auth/phoneNumber");
 
@@ -336,7 +336,7 @@ router.post("/device-token", async (req, res) => {
       .collection("users")
       .doc(userId)
       .update({
-        fcmTokens: admin.firestore.FieldValue.arrayUnion(token),
+        fcmTokens: FieldValue.arrayUnion(token),
         updatedAt: new Date().toISOString(),
       });
 

@@ -1,12 +1,13 @@
+const { applicationDefault, initializeApp } = require("firebase-admin/app");
+const { FieldPath } = require("firebase-admin/firestore");
 const { getDb } = require("../config/firestore");
-const admin = require("firebase-admin");
 
 async function unreferencedImages(db, cutoffMs) {
   const references = new Set();
   const read = async (name, visit) => {
     let cursor = null;
     while (true) {
-      let query = db.collection(name).orderBy(admin.firestore.FieldPath.documentId()).limit(200);
+      let query = db.collection(name).orderBy(FieldPath.documentId()).limit(200);
       if (cursor) query = query.startAfter(cursor);
       const snapshot = await query.get();
       for (const doc of snapshot.docs) visit(doc);
@@ -31,7 +32,7 @@ async function unreferencedImages(db, cutoffMs) {
 }
 
 if (require.main === module) {
-  admin.initializeApp({ credential: admin.credential.applicationDefault() });
+  initializeApp({ credential: applicationDefault() });
   unreferencedImages(getDb(), Date.now() - 7 * 86400000)
     .then((images) => {
       console.log("Review only: re-check all current draft/public references before deleting any object.");

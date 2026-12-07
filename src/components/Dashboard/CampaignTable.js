@@ -1,12 +1,11 @@
-import React, { useState } from "react";
+import React from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import "./CampaignTable.css";
 
-const CampaignTable = ({ campaignData, loading }) => {
+const CampaignTable = ({ campaignData, loading, activeTab, onTabChange, searching, searchError }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("read");
 
   const tabs = [
     { key: "read", label: t("dashboard.readToEarn") },
@@ -82,7 +81,7 @@ const CampaignTable = ({ campaignData, loading }) => {
           <button
             key={tab.key}
             className={`table-tab ${activeTab === tab.key ? "active" : ""}`}
-            onClick={() => setActiveTab(tab.key)}
+            onClick={() => onTabChange(tab.key)}
           >
             {tab.label}
           </button>
@@ -182,13 +181,13 @@ const CampaignTable = ({ campaignData, loading }) => {
                   </tr>
                 );
               })}
-              {filteredData.length === 0 && (
+              {filteredData.length === 0 && !searchError && (
                 <tr>
                   <td
                     colSpan="12"
                     style={{ textAlign: "center", padding: "20px" }}
                   >
-                    {t("dashboard.noCampaigns")}
+                    {t(searching ? "dashboard.noSearchResults" : "dashboard.noCampaigns")}
                   </td>
                 </tr>
               )}

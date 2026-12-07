@@ -1,6 +1,6 @@
+const { getStorage } = require("firebase-admin/storage");
 const express = require("express");
 const multer = require("multer");
-const admin = require("firebase-admin");
 
 const router = express.Router();
 const bucketName = "flyer-genie.firebasestorage.app";
@@ -35,7 +35,7 @@ router.post("/file", upload.single("file"), async (req, res) => {
 
     console.log(`Starting upload: bucket=${bucketName}, category=${category}, filename=${file.originalname}`);
 
-    const bucket = admin.storage().bucket(bucketName);
+    const bucket = getStorage().bucket(bucketName);
     const blob = bucket.file(`${category}/${Date.now()}_${file.originalname}`);
     
     console.log("Attempting upload via blob.save()...");
