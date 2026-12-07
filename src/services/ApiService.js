@@ -126,27 +126,31 @@ class ApiService {
   }
 
   static async _handleErrorResponse(response) {
-    const errorMessage = await ApiService._extractErrorMessage(response);
+    const { message, code } = await ApiService._extractErrorDetails(response);
 
     if (response.status === 401) {
       await ApiService._logoutSession();
       throw new Error("Session expired. Please login again.");
     }
 
-    throw new Error(errorMessage);
+    const error = new Error(message);
+    error.code = code;
+    throw error;
   }
 
-  static async _extractErrorMessage(response) {
+  static async _extractErrorDetails(response) {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
+    let code;
 
     try {
       const errorPayload = await response.json();
       errorMessage = errorPayload?.message || errorPayload?.error || errorMessage;
+      code = errorPayload?.code;
     } catch (_error) {
       // Ignore non-JSON error payloads and keep the default message.
     }
 
-    return errorMessage;
+    return { message: errorMessage, code };
   }
 
   static async _logoutSession({ revokeSession = true } = {}) {
@@ -557,6 +561,13 @@ class ApiService {
     return this.makeRequest(`/api/company/me/coupons/${encodeURIComponent(couponId)}`, {
       method: "PATCH",
       body: JSON.stringify({ coupon, expectedUpdatedAt }),
+    });
+  }
+
+  static async deleteCompanyCoupon(couponId, expectedUpdatedAt) {
+    return this.makeRequest(`/api/company/me/coupons/${encodeURIComponent(couponId)}`, {
+      method: "DELETE",
+      body: JSON.stringify({ expectedUpdatedAt }),
     });
   }
 

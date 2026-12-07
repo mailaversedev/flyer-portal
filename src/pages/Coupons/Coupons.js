@@ -63,6 +63,8 @@ const Coupons = () => {
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deletingId, setDeletingId] = useState("");
 
   useEffect(() => {
     let isMounted = true;
@@ -98,6 +100,22 @@ const Coupons = () => {
     };
   }, [t]);
 
+  const deleteCoupon = async (coupon) => {
+    if (!window.confirm(t("couponLibraryPage.deleteConfirm"))) return;
+    setDeletingId(coupon.id);
+    setDeleteError("");
+    try {
+      const response = await ApiService.deleteCompanyCoupon(coupon.id, coupon.updatedAt || null);
+      if (!response?.success) throw new Error(response?.message || t("couponLibraryPage.deleteError"));
+      setCoupons((current) => current.filter((entry) => entry.id !== coupon.id));
+    } catch (failure) {
+      const keys = { COUPON_LINKED: "couponLibraryPage.deleteLinked", COUPON_CHANGED: "couponLibraryPage.deleteChanged" };
+      setDeleteError(keys[failure.code] ? t(keys[failure.code]) : failure.message || t("couponLibraryPage.deleteError"));
+    } finally {
+      setDeletingId("");
+    }
+  };
+
   return (
     <div className="coupon-library-page">
       <div className="coupon-library-header">
@@ -110,6 +128,7 @@ const Coupons = () => {
       </div>
 
       <div className="coupon-library-table-card">
+        {deleteError && <div className="coupon-library-state coupon-library-error" role="alert">{deleteError}</div>}
         <div className="coupon-library-table-container">
           {loading ? (
             <div className="coupon-library-state">{t("couponLibraryPage.loading")}</div>
@@ -128,6 +147,7 @@ const Coupons = () => {
                   <th>{t("couponLibraryPage.expiryDate")}</th>
                   <th>{t("couponLibraryPage.assets")}</th>
                   <th>{t("couponLibraryPage.terms")}</th>
+                  <th>{t("couponLibraryPage.actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -160,6 +180,11 @@ const Coupons = () => {
                       </td>
                       <td className="coupon-library-terms" title={coupon.termsConditions || t("couponLibraryPage.none")}>
                         {coupon.termsConditions || t("couponLibraryPage.none")}
+                      </td>
+                      <td>
+                        <button type="button" className="coupon-library-action danger" disabled={Boolean(deletingId)} onClick={() => deleteCoupon(coupon)}>
+                          {t(deletingId === coupon.id ? "couponLibraryPage.deleting" : "couponLibraryPage.delete")}
+                        </button>
                       </td>
                     </EditableRow>
                   );

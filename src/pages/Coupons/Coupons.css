@@ -112,6 +112,11 @@
   color: #e2e8f0;
 }
 
+.coupon-library-action.danger {
+  border-color: #b91c1c;
+  background: #991b1b;
+}
+
 .coupon-library-action:disabled {
   cursor: wait;
   opacity: 0.6;

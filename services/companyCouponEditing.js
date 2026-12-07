@@ -110,4 +110,24 @@ async function updateCompanyCoupon({ db, companyId, couponId, changes, expectedU
   });
 }
 
-module.exports = { validateCouponChanges, updateCompanyCoupon };
+async function deleteCompanyCoupon({ db, companyId, couponId, expectedUpdatedAt }) {
+  const libraryRef = db.collection("companies").doc(companyId).collection("coupons").doc(couponId);
+  const flyers = db.collection("flyers").where("companyId", "==", companyId);
+
+  await db.runTransaction(async (transaction) => {
+    const libraryDoc = await transaction.get(libraryRef);
+    if (!libraryDoc.exists) throw new Error("__COUPON_NOT_FOUND__");
+    if (expectedUpdatedAt !== undefined &&
+        (libraryDoc.data()?.updatedAt || null) !== expectedUpdatedAt) {
+      throw new Error("__COUPON_CHANGED__");
+    }
+
+    const snapshot = await transaction.get(flyers);
+    if (snapshot.docs.some((doc) => couponIndex(doc.id, doc.data(), couponId) !== -1)) {
+      throw new Error("__COUPON_LINKED__");
+    }
+    transaction.delete(libraryRef);
+  });
+}
+
+module.exports = { validateCouponChanges, updateCompanyCoupon, deleteCompanyCoupon };

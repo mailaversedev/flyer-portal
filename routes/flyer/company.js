@@ -5,7 +5,7 @@ const {
   isCompanyCouponAvailable,
   mapCompanyCouponDoc,
 } = require("../../services/companyCouponLibrary");
-const { updateCompanyCoupon, validateCouponChanges } = require("../../services/companyCouponEditing");
+const { updateCompanyCoupon, deleteCompanyCoupon, validateCouponChanges } = require("../../services/companyCouponEditing");
 
 module.exports = function createCompanyRouter(context) {
   const { db } = context;
@@ -225,6 +225,33 @@ module.exports = function createCompanyRouter(context) {
         success: false,
         message: "Failed to update coupon",
       });
+    }
+  });
+
+  router.delete("/company/me/coupons/:couponId", authenticateToken, async (req, res) => {
+    const companyId = req.user.companyId;
+    const { couponId } = req.params;
+    const { expectedUpdatedAt } = req.body || {};
+    if (!companyId) return res.status(400).json({ success: false, message: "Company ID is required" });
+    if (!couponId || couponId.includes("/") ||
+        (expectedUpdatedAt !== undefined && expectedUpdatedAt !== null && typeof expectedUpdatedAt !== "string")) {
+      return res.status(400).json({ success: false, message: "Invalid coupon ID or revision" });
+    }
+    try {
+      await deleteCompanyCoupon({ db, companyId, couponId, expectedUpdatedAt });
+      return res.status(200).json({ success: true });
+    } catch (error) {
+      if (error.message === "__COUPON_NOT_FOUND__") {
+        return res.status(404).json({ success: false, message: "Coupon not found" });
+      }
+      if (error.message === "__COUPON_LINKED__") {
+        return res.status(409).json({ success: false, code: "COUPON_LINKED", message: "This coupon is linked to a flyer and cannot be deleted." });
+      }
+      if (error.message === "__COUPON_CHANGED__") {
+        return res.status(409).json({ success: false, code: "COUPON_CHANGED", message: "The coupon changed. Reload it before deleting." });
+      }
+      console.error("Error deleting company coupon:", error);
+      return res.status(500).json({ success: false, message: "Failed to delete coupon" });
     }
   });
 

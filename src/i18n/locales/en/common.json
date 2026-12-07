@@ -617,7 +617,13 @@
     "save": "Save",
     "saving": "Saving...",
     "cancel": "Cancel",
-    "saveError": "Failed to save coupon."
+    "saveError": "Failed to save coupon.",
+    "delete": "Delete",
+    "deleting": "Deleting...",
+    "deleteConfirm": "Delete this coupon? This cannot be undone.",
+    "deleteError": "Failed to delete coupon.",
+    "deleteLinked": "This coupon is linked to a flyer and cannot be deleted.",
+    "deleteChanged": "This coupon has changed. Reload the page before deleting it."
   },
   "flyerPage": {
     "title": "Types of Flyer Distribution",

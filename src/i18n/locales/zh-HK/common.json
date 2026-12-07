@@ -619,7 +619,13 @@
     "save": "儲存",
     "saving": "正在儲存...",
     "cancel": "取消",
-    "saveError": "儲存優惠券失敗。"
+    "saveError": "儲存優惠券失敗。",
+    "delete": "刪除",
+    "deleting": "正在刪除...",
+    "deleteConfirm": "確定刪除此優惠券？此操作無法復原。",
+    "deleteError": "刪除優惠券失敗。",
+    "deleteLinked": "此優惠券已連結至傳單，無法刪除。",
+    "deleteChanged": "此優惠券已被更改，請重新載入頁面後再刪除。"
   },
   "flyerPage": {
     "title": "傳單派發類型",

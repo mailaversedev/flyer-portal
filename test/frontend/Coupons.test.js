@@ -16,6 +16,7 @@ jest.mock("../../src/services/ApiService", () => ({
     getCompanyCouponLibrary: jest.fn(),
     getCompanyCoupon: jest.fn(),
     updateCompanyCoupon: jest.fn(),
+    deleteCompanyCoupon: jest.fn(),
     uploadFilesFromData: jest.fn(),
   },
 }));
@@ -42,7 +43,34 @@ beforeEach(() => {
   ApiService.getCompanyCouponLibrary.mockResolvedValue({ success: true, data: [coupon] });
   ApiService.getCompanyCoupon.mockResolvedValue({ success: true, data: coupon });
   ApiService.updateCompanyCoupon.mockResolvedValue({ success: true, data: coupon });
+  ApiService.deleteCompanyCoupon.mockResolvedValue({ success: true });
   ApiService.uploadFilesFromData.mockResolvedValue({});
+});
+
+test("confirms before deleting without opening the editable row", async () => {
+  const confirm = jest.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  renderApp("/coupons");
+  const button = await screen.findByRole("button", { name: "couponLibraryPage.delete" });
+  fireEvent.click(button);
+  expect(ApiService.deleteCompanyCoupon).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  await waitFor(() => expect(ApiService.deleteCompanyCoupon).toHaveBeenCalledWith("coupon-1", "rev1"));
+  expect(await screen.findByText("couponLibraryPage.empty")).toBeTruthy();
+  expect(ApiService.getCompanyCoupon).not.toHaveBeenCalled();
+  confirm.mockRestore();
+});
+
+test("displays linked-coupon errors without hiding the list", async () => {
+  const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
+  const error = new Error("linked");
+  error.code = "COUPON_LINKED";
+  ApiService.deleteCompanyCoupon.mockRejectedValue(error);
+  renderApp("/coupons");
+  fireEvent.click(await screen.findByRole("button", { name: "couponLibraryPage.delete" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("couponLibraryPage.deleteLinked");
+  expect(screen.getByText("Original terms")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "couponLibraryPage.delete" })).not.toBeDisabled();
+  confirm.mockRestore();
 });
 
 test("opens an edit page and saves coupon fields", async () => {

@@ -40,6 +40,7 @@ function createDb(docs) {
     return {
       doc: (id) => ref(`${path}/${id}`),
       where: (field, op, value) => ({
+        isQuery: true,
         get: async () => ({
           docs: [...docs.keys()]
             .filter((key) => key.startsWith(`${path}/`) && key.split("/").length === 2)
@@ -61,11 +62,12 @@ function createDb(docs) {
     async runTransaction(callback) {
       const writes = [];
       const transaction = {
-        get: async (target) => snapshot(target),
+        get: async (target) => target.isQuery ? target.get() : snapshot(target),
         update: (target, data) => writes.push(() => docs.set(target.path, { ...docs.get(target.path), ...data })),
         set: (target, data, options) => writes.push(() => docs.set(
           target.path, options?.merge ? { ...docs.get(target.path), ...data } : data,
         )),
+        delete: (target) => writes.push(() => docs.delete(target.path)),
       };
       const result = await callback(transaction);
       writes.forEach((write) => write());
@@ -161,4 +163,33 @@ test("edits legacy single coupons and permits clearing fields", async (t) => {
   assert.equal(response.status, 200);
   assert.equal(docs.get("flyers/flyer-a").coupon.termsConditions, "");
   assert.equal(docs.get("companies/company-a/coupons/flyer-a").quantity, null);
+});
+
+test("deletion protects primary and legacy secondary coupons linked to any flyer status", async (t) => {
+  const { docs, secondaryId, request } = await setup(t);
+  docs.get("flyers/flyer-a").status = "expired";
+  for (const id of ["flyer-a", secondaryId]) {
+    const response = await request(id, "DELETE");
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).code, "COUPON_LINKED");
+    assert.ok(docs.has(`companies/company-a/coupons/${id}`));
+  }
+});
+
+test("deletes only unlinked coupons in the authenticated company and rejects stale revisions", async (t) => {
+  const { docs, request } = await setup(t);
+  docs.set("companies/company-a/coupons/orphan", { updatedAt: "rev1", flyerId: "deleted-flyer" });
+  docs.set("flyers/other-flyer", { companyId: "company-b", coupon: { couponType: "free" } });
+  docs.set("companies/company-a/coupons/other-flyer", { updatedAt: "rev1" });
+  assert.equal((await request("orphan", "DELETE", null, "")).status, 401);
+  assert.equal((await request("orphan", "DELETE", null, "other")).status, 404);
+  assert.equal((await request("missing", "DELETE")).status, 404);
+  const stale = await request("orphan", "DELETE", { expectedUpdatedAt: "old" });
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).code, "COUPON_CHANGED");
+  assert.ok(docs.has("companies/company-a/coupons/orphan"));
+  assert.equal((await request("orphan", "DELETE", { expectedUpdatedAt: "rev1" })).status, 200);
+  assert.equal(docs.has("companies/company-a/coupons/orphan"), false);
+  assert.equal((await request("other-flyer", "DELETE")).status, 200);
+  assert.ok(docs.has("flyers/other-flyer"));
 });
