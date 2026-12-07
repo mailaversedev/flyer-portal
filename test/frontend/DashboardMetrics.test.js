@@ -1,5 +1,6 @@
 import React from "react";
 import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import Dashboard from "../../src/pages/Dashboard/Dashboard";
 import ApiService from "../../src/services/ApiService";
 import { PlatformAdminFlyersTable } from "../../src/components/PlatformAdmin/PlatformAdminFlyersTable";
@@ -49,7 +50,7 @@ test("dashboard shows an error rather than a false conversion rate when engageme
 });
 
 test("admin flyer table uses the same grabbed and inventory rates", () => {
-  render(<PlatformAdminFlyersTable flyers={[flyer]} t={(key) => key} />);
+  render(<MemoryRouter><PlatformAdminFlyersTable flyers={[flyer]} t={(key) => key} /></MemoryRouter>);
   const row = screen.getByText("Campaign").closest("tr");
   expect(within(row).getByText("100.00%")).toBeInTheDocument();
   expect(within(row).getByText("20.00%")).toBeInTheDocument();

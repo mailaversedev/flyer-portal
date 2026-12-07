@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import ApiService from "../../services/ApiService";
+import EditableRow from "../../components/EditableRow/EditableRow";
 import "./Coupons.css";
 
 const getCouponTypeLabel = (coupon, t) => {
@@ -127,41 +128,42 @@ const Coupons = () => {
                   <th>{t("couponLibraryPage.expiryDate")}</th>
                   <th>{t("couponLibraryPage.assets")}</th>
                   <th>{t("couponLibraryPage.terms")}</th>
-                  <th>{t("couponLibraryPage.actions")}</th>
                 </tr>
               </thead>
               <tbody>
-                {coupons.map((coupon) => (
-                  <tr key={coupon.id}>
-                    <td>{getCouponTypeLabel(coupon, t)}</td>
-                    <td>{getCouponOfferLabel(coupon, t)}</td>
-                    <td
-                      className="coupon-library-description"
-                      title={coupon.itemDescription || t("couponLibraryPage.none")}
-                    >
-                      {coupon.itemDescription || t("couponLibraryPage.none")}
-                    </td>
-                    <td>{coupon.promotionCode || t("couponLibraryPage.none")}</td>
-                    <td>{coupon.expiredDate || t("couponLibraryPage.noExpiry")}</td>
-                    <td>
-                      <div className="coupon-library-assets">
-                        {getCouponAssets(coupon, t).map((asset) => (
-                          <span key={`${coupon.id}-${asset}`} className="coupon-library-asset-badge">
-                            {asset}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="coupon-library-terms" title={coupon.termsConditions || t("couponLibraryPage.none")}>
-                      {coupon.termsConditions || t("couponLibraryPage.none")}
-                    </td>
-                    <td className="coupon-library-actions">
-                      <Link className="coupon-library-action" to={`/coupons/${encodeURIComponent(coupon.id)}/edit`}>
-                        {t("couponLibraryPage.editCoupon")}
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {coupons.map((coupon) => {
+                  const editRoute = `/coupons/${encodeURIComponent(coupon.id)}/edit`;
+                  return (
+                    <EditableRow key={coupon.id} to={editRoute}>
+                      <td>{getCouponTypeLabel(coupon, t)}</td>
+                      <td>
+                        <Link className="editable-row-link" to={editRoute}>
+                          {getCouponOfferLabel(coupon, t)}
+                        </Link>
+                      </td>
+                      <td
+                        className="coupon-library-description"
+                        title={coupon.itemDescription || t("couponLibraryPage.none")}
+                      >
+                        {coupon.itemDescription || t("couponLibraryPage.none")}
+                      </td>
+                      <td>{coupon.promotionCode || t("couponLibraryPage.none")}</td>
+                      <td>{coupon.expiredDate || t("couponLibraryPage.noExpiry")}</td>
+                      <td>
+                        <div className="coupon-library-assets">
+                          {getCouponAssets(coupon, t).map((asset) => (
+                            <span key={`${coupon.id}-${asset}`} className="coupon-library-asset-badge">
+                              {asset}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="coupon-library-terms" title={coupon.termsConditions || t("couponLibraryPage.none")}>
+                        {coupon.termsConditions || t("couponLibraryPage.none")}
+                      </td>
+                    </EditableRow>
+                  );
+                })}
               </tbody>
             </table>
           )}

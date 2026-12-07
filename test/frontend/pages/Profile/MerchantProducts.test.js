@@ -114,13 +114,15 @@ test("edit page loads directly, preserves the saved image, and returns to the li
 
 test("edit navigation and cancel return to the product list", async () => {
   renderPage();
-  await screen.findByText("Coffee");
-  fireEvent.click(screen.getByRole("button", { name: "profilePage.productEdit" }));
+  await screen.findByRole("link", { name: "Coffee" });
+  expect(screen.queryByRole("button", { name: "profilePage.productEdit" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText("HKD 28.50"));
   await screen.findByDisplayValue("Coffee");
   userEvent.upload(screen.getByLabelText("profilePage.productImage"), new File(["photo"], "photo.png", { type: "image/png" }));
   fireEvent.click(screen.getByRole("button", { name: "common.cancel" }));
   expect(await screen.findByText("Coffee")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "profilePage.productEdit" }));
+  screen.getByRole("link", { name: "Coffee" }).focus();
+  userEvent.keyboard("{Enter}");
   await screen.findByDisplayValue("Coffee");
   expect(screen.getByLabelText("profilePage.productImage").files).toHaveLength(0);
   expect(screen.getByAltText("profilePage.productImagePreview")).toHaveAttribute("src", existingProduct.image);

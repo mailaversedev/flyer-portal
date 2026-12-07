@@ -1,11 +1,11 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { Link } from "react-router";
+import EditableRow from "../EditableRow/EditableRow";
 import "./CampaignTable.css";
 
 const CampaignTable = ({ campaignData, loading, activeTab, onTabChange, searching, searchError }) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
 
   const tabs = [
     { key: "read", label: t("dashboard.readToEarn") },
@@ -112,13 +112,15 @@ const CampaignTable = ({ campaignData, loading, activeTab, onTabChange, searchin
             <tbody>
               {filteredData.map((campaign) => {
                 const editRoute = getEditRoute(campaign);
-                const isEditable = Boolean(editRoute);
+                const title = campaign.adTitle.length > 30
+                  ? campaign.adTitle.substring(0, 30) + "..."
+                  : campaign.adTitle;
 
                 return (
-                  <tr
+                  <EditableRow
                     key={campaign.id}
-                    className={`campaign-row ${isEditable ? "campaign-row-editable" : "campaign-row-disabled"}`}
-                    onClick={isEditable ? () => navigate(editRoute) : undefined}
+                    to={editRoute}
+                    className={editRoute ? "campaign-row" : "campaign-row campaign-row-disabled"}
                   >
                     <td>
                       <div className="campaign-thumbnail">
@@ -141,9 +143,11 @@ const CampaignTable = ({ campaignData, loading, activeTab, onTabChange, searchin
                       </div>
                     </td>
                     <td className="ad-title" title={campaign.adTitle}>
-                      {campaign.adTitle.length > 30
-                        ? campaign.adTitle.substring(0, 30) + "..."
-                        : campaign.adTitle}
+                      {editRoute ? (
+                        <Link className="editable-row-link" to={editRoute} aria-label={campaign.adTitle}>
+                          {title}
+                        </Link>
+                      ) : title}
                     </td>
                     <td>
                       <span className={`status ${campaign.status.toLowerCase()}`}>
@@ -159,11 +163,6 @@ const CampaignTable = ({ campaignData, loading, activeTab, onTabChange, searchin
                     <td>{campaign.downloadRate}</td>
                     <td>{campaign.convertedRate}</td>
                     <td>
-                      {editRoute && <button type="button" className="campaign-download-button"
-                        aria-label={`${t("creation.edit")}: ${campaign.adTitle}`}
-                        onClick={(event) => { event.stopPropagation(); navigate(editRoute); }}>
-                        {t("creation.edit")}
-                      </button>}
                       <button
                         type="button"
                         className="campaign-download-button"
@@ -178,7 +177,7 @@ const CampaignTable = ({ campaignData, loading, activeTab, onTabChange, searchin
                         Download
                       </button>
                     </td>
-                  </tr>
+                  </EditableRow>
                 );
               })}
               {filteredData.length === 0 && !searchError && (

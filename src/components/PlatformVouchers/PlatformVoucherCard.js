@@ -32,7 +32,7 @@ export function PlatformVoucherCard({
   const isClickable = typeof onOpen === "function";
 
   const handleCardKeyDown = (event) => {
-    if (!isClickable || (event.key !== "Enter" && event.key !== " ")) {
+    if (!isClickable || event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) {
       return;
     }
 

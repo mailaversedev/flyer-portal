@@ -42,6 +42,10 @@ describe("Jetso blog authoring pages", () => {
   });
 
   test("lists article status and public link for published records", async () => {
+    jest.spyOn(ApiService, "getJetsoBlogPost").mockResolvedValue({
+      success: true,
+      data: { id: "post-1", status: "published", draft: { ...emptyBlogDraft(), header: "Summer guide" } },
+    });
     jest.spyOn(ApiService, "getJetsoBlogPosts").mockResolvedValue({
       success: true,
       data: [{
@@ -62,10 +66,17 @@ describe("Jetso blog authoring pages", () => {
     expect(table.parentElement).toHaveClass("table-container");
     expect(table.closest("section")).toHaveClass("campaign-table");
     expect(screen.getAllByText("Published").length).toBeGreaterThan(0);
-    expect(screen.getByRole("link", { name: "Open public page" })).toHaveAttribute(
+    expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
+    const publicLink = screen.getByRole("link", { name: "Open public page" });
+    expect(publicLink).toHaveAttribute(
       "href",
       "https://jetso.mailaverse.io/blog/post-1",
     );
+    fireEvent.click(publicLink);
+    expect(screen.getByTestId("current-path")).toHaveTextContent(/^\/jetso-blog$/);
+    fireEvent.click(screen.getByText("A useful guide"));
+    expect(await screen.findByTestId("rich-text-editor")).toBeInTheDocument();
+    expect(screen.getByTestId("current-path")).toHaveTextContent("/jetso-blog/post-1/edit");
   });
 
   test("loads more articles from the table panel", async () => {

@@ -209,6 +209,12 @@ Older installed versions do not recognize it and may exclude these flyers from
 Nearby; releasing the new app alone does not update those installations.
 Existing empty targets are not migrated or interpreted as all districts.
 
+## Editing from list views
+
+Click an editable row or card to open its editor. With a keyboard, Tab to the
+item's link or card and press Enter. Other controls, such as Download, Delete,
+status changes, and public links, still work separately.
+
 ## Merchant products
 
 The profile area has Profile and Products tabs. The Products tab opens the product

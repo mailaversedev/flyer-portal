@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { isSuperAdmin } from "../../utils/AuthUtil";
 import ApiService from "../../services/ApiService";
 import PageHeader from "../../components/PageHeader/PageHeader";
+import EditableRow from "../../components/EditableRow/EditableRow";
 import useAdminSearch from "../../components/PlatformAdmin/useAdminSearch";
 import AdminSearchState from "../../components/PlatformAdmin/AdminSearchState";
 import { getJetsoPostUrl } from "./blogUtils";
@@ -18,6 +19,7 @@ const JetsoBlogListPage = () => {
   const [error, setError] = useState("");
   const search = useAdminSearch("jetso-blog");
   const visiblePosts = search.active ? search.data : posts;
+  const hasPublishedPosts = visiblePosts.some((post) => post.status === "published");
 
   const loadPosts = useCallback(async (after = null, append = false) => {
     setLoading(true);
@@ -77,25 +79,33 @@ const JetsoBlogListPage = () => {
                   <th>{t("jetsoBlog.status")}</th>
                   <th>{t("jetsoBlog.updated")}</th>
                   <th>{t("jetsoBlog.published")}</th>
-                  <th>{t("jetsoBlog.actions")}</th>
+                  {hasPublishedPosts && <th>{t("jetsoBlog.actions")}</th>}
                 </tr>
               </thead>
               <tbody>
-                {visiblePosts.map((post) => (
-                  <tr key={post.id}>
-                    <td>
-                      <div className="jetso-blog-list-title">{post.draft?.header || t("jetsoBlog.untitled")}</div>
-                      <div className="jetso-blog-list-subtitle">{post.draft?.excerpt || post.draft?.bodyText || ""}</div>
-                    </td>
-                    <td><span className={`jetso-blog-status jetso-blog-status-${post.status}`}>{t(`jetsoBlog.statusLabels.${post.status}`, post.status)}</span></td>
-                    <td>{formatDate(post.updatedAt)}</td>
-                    <td>{post.publishedAt ? formatDate(post.publishedAt) : post.draft?.scheduledAt ? `${t("jetsoBlog.scheduled")} ${formatDate(post.draft.scheduledAt)}` : "—"}</td>
-                    <td className="jetso-blog-row-actions">
-                      <Link to={`/jetso-blog/${encodeURIComponent(post.id)}/edit`}>{t("jetsoBlog.edit")}</Link>
-                      {post.status === "published" && <a href={getJetsoPostUrl(post.id)} target="_blank" rel="noreferrer">{t("jetsoBlog.openPublic")}</a>}
-                    </td>
-                  </tr>
-                ))}
+                {visiblePosts.map((post) => {
+                  const editRoute = `/jetso-blog/${encodeURIComponent(post.id)}/edit`;
+                  return (
+                    <EditableRow key={post.id} to={editRoute}>
+                      <td>
+                        <div className="jetso-blog-list-title">
+                          <Link className="editable-row-link" to={editRoute}>
+                            {post.draft?.header || t("jetsoBlog.untitled")}
+                          </Link>
+                        </div>
+                        <div className="jetso-blog-list-subtitle">{post.draft?.excerpt || post.draft?.bodyText || ""}</div>
+                      </td>
+                      <td><span className={`jetso-blog-status jetso-blog-status-${post.status}`}>{t(`jetsoBlog.statusLabels.${post.status}`, post.status)}</span></td>
+                      <td>{formatDate(post.updatedAt)}</td>
+                      <td>{post.publishedAt ? formatDate(post.publishedAt) : post.draft?.scheduledAt ? `${t("jetsoBlog.scheduled")} ${formatDate(post.draft.scheduledAt)}` : "—"}</td>
+                      {hasPublishedPosts && (
+                        <td className="jetso-blog-row-actions">
+                          {post.status === "published" && <a href={getJetsoPostUrl(post.id)} target="_blank" rel="noreferrer">{t("jetsoBlog.openPublic")}</a>}
+                        </td>
+                      )}
+                    </EditableRow>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -92,10 +92,6 @@
   font-weight: 600;
 }
 
-.coupon-library-actions {
-  white-space: nowrap;
-}
-
 .coupon-library-action {
   display: inline-block;
   margin: 0 6px 6px 0;

@@ -91,8 +91,7 @@
 
 .product-cancel-button,
 .product-refresh-button,
-.product-load-more,
-.merchant-product-row button {
+.product-load-more {
   padding: 10px 14px;
   color: #f9a58d;
   background: transparent;
@@ -135,6 +134,12 @@
   border: 1px solid #3a4553;
   border-radius: 10px;
   background: #222c3d;
+}
+
+.merchant-product-row:hover,
+.merchant-product-row:focus-visible {
+  background: #374151;
+  text-decoration: none;
 }
 
 .merchant-product-row > img {

@@ -22,8 +22,12 @@ test("renders delete action on image-backed vouchers without opening the card", 
     />,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  const deleteButton = screen.getByRole("button", { name: "Delete" });
+  fireEvent.keyDown(deleteButton, { key: "Enter" });
+  fireEvent.click(deleteButton);
 
   expect(onDelete).toHaveBeenCalledWith(voucher);
   expect(onOpen).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("img", { name: "Example merchant" }));
+  expect(onOpen).toHaveBeenCalledWith(voucher);
 });

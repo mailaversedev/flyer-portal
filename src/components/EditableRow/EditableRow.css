@@ -1,0 +1,22 @@
+.editable-row {
+  cursor: pointer;
+}
+
+.editable-row:hover,
+.editable-row:focus-within {
+  background-color: #374151;
+}
+
+.editable-row-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.editable-row-link:hover {
+  text-decoration: underline;
+}
+
+.editable-row-link:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}

@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import ApiService from "../../services/ApiService";
 import ProfileNavigation from "./ProfileNavigation";
+import "../../components/EditableRow/EditableRow.css";
 import "./Profile.css";
 
 const EMPTY_PRODUCT = {
@@ -77,7 +78,12 @@ const MerchantProducts = () => {
         )}
         <div className="merchant-product-list">
           {products.map((product) => (
-            <article className="merchant-product-row" key={product.id}>
+            <Link
+              className="merchant-product-row editable-row editable-row-link"
+              key={product.id}
+              to={`/profile/products/${encodeURIComponent(product.id)}/edit`}
+              aria-label={product.name}
+            >
               <img src={product.image} alt="" />
               <div className="merchant-product-summary">
                 <strong>{product.name}</strong>
@@ -87,10 +93,7 @@ const MerchantProducts = () => {
               <span className={`merchant-product-status ${product.active ? "is-active" : "is-inactive"}`}>
                 {t(product.active ? "profilePage.productActive" : "profilePage.productInactive")}
               </span>
-              <button type="button" onClick={() => navigate(`/profile/products/${encodeURIComponent(product.id)}/edit`)}>
-                {t("profilePage.productEdit")}
-              </button>
-            </article>
+            </Link>
           ))}
         </div>
         {loading && <p className="form-hint">{t("common.loading")}</p>}

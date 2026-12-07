@@ -1,5 +1,7 @@
 import React from "react";
+import { Link } from "react-router";
 
+import EditableRow from "../EditableRow/EditableRow";
 import { tokensToHkd } from "../../config/billingConfig";
 import { campaignCoupons, couponDownloadRate, formatRate, grabbedRate } from "../../utils/CampaignMetrics";
 import { formatDate, getFlyerStatusLabel } from "./index";
@@ -7,7 +9,6 @@ import { formatDate, getFlyerStatusLabel } from "./index";
 export const PlatformAdminFlyersTable = ({
   flyers,
   t,
-  onOpenFlyer,
   onUpdateFlyerStatus,
   onDeleteFlyer,
   deletingFlyerId = "",
@@ -69,14 +70,21 @@ export const PlatformAdminFlyersTable = ({
   return <table className="campaigns-table"><thead><tr>
     <th>{t("adminPage.company")}</th><th>{t("dashboard.adTitle")}</th><th>{t("dashboard.status")}</th><th>{t("dashboard.adType")}</th><th>{t("dashboard.totalReached")}</th><th>{t("dashboard.browseRate")}</th><th>{t("dashboard.totalBudget")}</th><th>{t("dashboard.remainingPool")}</th><th>{t("dashboard.downloadRate")}</th><th>{t("adminPage.createdAt")}</th><th>{t("adminPage.actions")}</th>
   </tr></thead><tbody>
-    {formattedFlyers.map((flyer) => { const editRoute = getEditRoute(flyer); const isEditable = Boolean(editRoute); return <tr key={flyer.id} className={`campaign-row ${isEditable ? "campaign-row-editable" : "campaign-row-disabled"}`} onClick={isEditable ? () => onOpenFlyer(editRoute) : undefined}>
-      <td className="platform-admin-text-cell">{flyer.companyName}</td><td className="ad-title" title={flyer.adTitle}>{flyer.adTitle}</td><td><span className={`status ${flyer.status.toLowerCase()}`}>{flyer.status}</span></td><td>{flyer.adType}</td><td>{flyer.totalReached}</td><td>{flyer.browseRate}</td><td>{flyer.totalBudget}</td><td>{flyer.remainingPool}</td><td>{flyer.downloadRate}</td><td>{flyer.createdAt}</td><td><div className="platform-admin-flyer-action-group">
-        {editRoute && <button type="button" className="platform-admin-flyer-action-button" aria-label={`${t("creation.edit")}: ${flyer.adTitle}`} onClick={(event) => { event.stopPropagation(); onOpenFlyer(editRoute); }}>{t("creation.edit")}</button>}
+    {formattedFlyers.map((flyer) => {
+      const editRoute = getEditRoute(flyer);
+      const state = { fromPlatformAdmin: true };
+      return <EditableRow key={flyer.id} to={editRoute} state={state} className={editRoute ? "campaign-row" : "campaign-row campaign-row-disabled"}>
+      <td className="platform-admin-text-cell">{flyer.companyName}</td>
+      <td className="ad-title" title={flyer.adTitle}>
+        {editRoute ? <Link className="editable-row-link" to={editRoute} state={state}>{flyer.adTitle}</Link> : flyer.adTitle}
+      </td>
+      <td><span className={`status ${flyer.status.toLowerCase()}`}>{flyer.status}</span></td><td>{flyer.adType}</td><td>{flyer.totalReached}</td><td>{flyer.browseRate}</td><td>{flyer.totalBudget}</td><td>{flyer.remainingPool}</td><td>{flyer.downloadRate}</td><td>{flyer.createdAt}</td><td><div className="platform-admin-flyer-action-group">
         <button type="button" className="platform-admin-flyer-action-button" onClick={(event) => { event.stopPropagation(); onUpdateFlyerStatus(flyer.id, flyer.rawStatus === "active" ? "inactive" : "active"); }} disabled={updatingFlyerId === flyer.id || deletingFlyerId === flyer.id}>{updatingFlyerId === flyer.id ? t("adminPage.updatingStatus") : flyer.rawStatus === "active" ? t("adminPage.markInactive") : t("adminPage.markActive")}</button>
         <button type="button" className="platform-admin-flyer-action-button danger" onClick={(event) => { event.stopPropagation(); onDeleteFlyer(flyer); }} disabled={deletingFlyerId === flyer.id || updatingFlyerId === flyer.id}>{deletingFlyerId === flyer.id ? t("adminPage.deletingFlyer") : t("adminPage.deleteFlyer")}</button>
         <button type="button" className="platform-admin-flyer-action-button" onClick={(event) => handleDownloadFlyer(event, flyer)} disabled={!flyer.thumbnail} title={flyer.thumbnail ? "Download flyer image" : "No flyer image available"}>Download</button>
       </div></td>
-    </tr>; })}
+      </EditableRow>;
+    })}
     {formattedFlyers.length === 0 && <tr><td colSpan="11" className="platform-admin-empty-cell">{t("adminPage.noFlyers")}</td></tr>}
   </tbody></table>;
 };

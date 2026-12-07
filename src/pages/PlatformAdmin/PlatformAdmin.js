@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Navigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 
 import ApiService from "../../services/ApiService";
 import { isSuperAdmin } from "../../utils/AuthUtil";
@@ -16,7 +15,6 @@ import "./PlatformAdmin.css";
 
 const PlatformAdmin = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const {
     flyers,
     collectionTotals,
@@ -138,7 +136,6 @@ const PlatformAdmin = () => {
                 <PlatformAdminFlyersTable
                   flyers={search.data}
                   t={t}
-                  onOpenFlyer={(route) => navigate(route, { state: { fromPlatformAdmin: true } })}
                   onUpdateFlyerStatus={handleUpdateFlyerStatus}
                   onDeleteFlyer={handleDeleteFlyer}
                   deletingFlyerId={deletingFlyerId}
@@ -155,7 +152,6 @@ const PlatformAdmin = () => {
             <PlatformAdminFlyersTable
               flyers={flyers}
               t={t}
-              onOpenFlyer={(route) => navigate(route, { state: { fromPlatformAdmin: true } })}
               onUpdateFlyerStatus={handleUpdateFlyerStatus}
               onDeleteFlyer={handleDeleteFlyer}
               deletingFlyerId={deletingFlyerId}

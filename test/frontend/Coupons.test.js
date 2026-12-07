@@ -47,7 +47,10 @@ beforeEach(() => {
 
 test("opens an edit page and saves coupon fields", async () => {
   renderApp("/coupons");
-  fireEvent.click(await screen.findByRole("link", { name: "couponLibraryPage.editCoupon" }));
+  const terms = await screen.findByRole("cell", { name: "Original terms" });
+  expect(screen.queryByText("couponLibraryPage.editCoupon")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "HK$10" })).toHaveAttribute("href", "/coupons/coupon-1/edit");
+  fireEvent.click(terms);
   expect(await screen.findByDisplayValue("Original terms")).toBeTruthy();
   expect(screen.queryByText("couponBuilder.savedCoupons")).toBeNull();
   fireEvent.change(screen.getByDisplayValue("Original terms"), { target: { value: "New terms" } });
