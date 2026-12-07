@@ -54,7 +54,7 @@ test("search scopes title, type and company before pagination", async () => {
   assert.equal(first.body.data[0].lottery.claims, 1);
   assert.equal(first.body.data[0].logoImage, undefined);
   assert.equal(calls.collection, "flyers");
-  assert.equal(calls.search.query._expr.params[0].value, "header:Summer header:sale");
+  assert.equal(calls.search.query._expr.params[0].value, "Summer sale");
   assert.deepEqual(calls.filters.map((filter) => filter._expr.params[1].value), ["shop", "leaflet"]);
   assert.equal(calls.limit, 26);
   assert.equal(calls.sorts.length, 2);

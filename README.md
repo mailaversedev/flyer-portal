@@ -81,21 +81,21 @@ English and Chinese results; verify representative titles in both languages
 before enabling the feature. Results are ordered by `createdAt` and document
 ID, descending; documents without `createdAt` cannot be reliably paginated.
 
-Before deploying, create a **text** index for collection group `flyers`, field
-`header`, in `mailaverse-enterprise`, and wait for it to be ready. For example,
-the following creates an English-language index; validate its behavior for
-Traditional Chinese and select the appropriate index language for the data.
-This requires a recent Google Cloud CLI that supports text search indexes; use
-the Cloud console if the installed CLI does not support these flags.
+Before deploying, create a collection-scoped **text** index for collection ID
+`flyers` in `mailaverse-enterprise`, and wait for it to be ready. Keep `header`
+as the only globally matched text field: the route sends bare terms, which
+Firestore matches against globally indexed fields. Adding other globally
+matched fields would expand the search beyond titles.
+
+The production index uses automatic language detection. The example below
+uses the Firestore Admin REST API with the active Google Cloud CLI account.
 
 ```bash
-gcloud firestore indexes composite create \
-  --project=flyer-genie \
-  --database=mailaverse-enterprise \
-  --collection-group=flyers \
-  --field-config='field-path=header,search-config={"text-spec":{"index-specs":[{"index-type":"tokenized","match-type":"match-globally"}]}}' \
-  --search-index-options=text-language=en \
-  --async
+printf 'header = "Authorization: Bearer %s"\n' "$(gcloud auth print-access-token)" |
+  curl --fail-with-body --config - \
+    --header 'Content-Type: application/json' \
+    --data '{"queryScope":"COLLECTION","apiScope":"ANY_API","fields":[{"fieldPath":"header","searchConfig":{"textSpec":{"indexSpecs":[{"indexType":"TOKENIZED","matchType":"MATCH_GLOBALLY"}]}}}]}' \
+    'https://firestore.googleapis.com/v1/projects/flyer-genie/databases/mailaverse-enterprise/collectionGroups/flyers/indexes'
 ```
 
 Index creation incurs Firestore charges. Search also loads lottery data and

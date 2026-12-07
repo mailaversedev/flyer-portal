@@ -55,7 +55,7 @@ function createSearchRouter({ db }) {
       }
 
       let pipeline = db.pipeline().collection("flyers")
-        .search({ query: documentMatches(terms.map((term) => `header:${term}`).join(" ")) })
+        .search({ query: documentMatches(terms.join(" ")) })
         .where(field("companyId").equal(companyId))
         .where(field("type").equal(type));
       if (cursor) {
