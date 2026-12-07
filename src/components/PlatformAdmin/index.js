@@ -37,6 +37,8 @@ export const getUserStatusMeta = (user, t) => {
 
 const EMPTY_TOTALS = {
   users: 0,
+  registeredUsers: null,
+  crmContacts: null,
   companies: 0,
   flyers: 0,
   creditRequests: 0,
@@ -69,6 +71,8 @@ export const usePlatformAdminData = () => {
         setFlyers(flyersResponse.success ? flyersResponse.data : []);
         setCollectionTotals(totalsResponse?.success ? {
           users: Number(totalsResponse.data?.users) || 0,
+          registeredUsers: Number.isFinite(totalsResponse.data?.registeredUsers) ? totalsResponse.data.registeredUsers : null,
+          crmContacts: Number.isFinite(totalsResponse.data?.crmContacts) ? totalsResponse.data.crmContacts : null,
           companies: Number(totalsResponse.data?.companies) || 0,
           flyers: Number(totalsResponse.data?.flyers) || 0,
           creditRequests: Number(totalsResponse.data?.creditRequests) || 0,
