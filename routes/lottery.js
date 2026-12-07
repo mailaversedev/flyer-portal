@@ -1,3 +1,4 @@
+const { getDb } = require("../config/firestore");
 const express = require("express");
 const { v4: uuidv4 } = require("uuid");
 const admin = require("firebase-admin");
@@ -6,7 +7,7 @@ const { authenticateToken } = require("./auth");
 const { calculateLotteryMetricsFromHkd } = require("../config/lotteryConfig");
 
 const router = express.Router();
-const db = admin.firestore();
+const db = getDb();
 
 // GET /api/lottery/stream - SSE endpoint for real-time lottery updates
 router.get("/stream", (req, res) => {

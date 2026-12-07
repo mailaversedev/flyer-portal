@@ -52,6 +52,21 @@ Starts the Node.js API server from `server.js`.
 
 Starts the flyer job background worker from `worker.js`.
 
+## Firestore database
+
+The API, worker, and Firestore maintenance scripts use the named database
+`mailaverse-enterprise` in the project selected by their Firebase credentials.
+The CRM import script also targets this database and requires a Python
+`firebase-admin` version that supports `firestore.client(database_id=...)`.
+Changing the database requires a code change; it is not controlled by an
+environment variable.
+
+Before deploying, verify that the destination has current data, the required
+indexes and permissions. Coordinate the API, worker, and standalone Jetso
+cutover and account for writes made since the migration snapshot. Migration
+does not automatically copy indexes or database settings. Until deployment,
+the existing production processes continue using their current database.
+
 ## Mobile flyer ordering and backfill
 
 The mobile API can order flyers by `scheduledAt` descending. For an unscheduled

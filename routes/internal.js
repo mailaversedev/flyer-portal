@@ -1,3 +1,4 @@
+const { getDb } = require("../config/firestore");
 const express = require("express");
 const admin = require("firebase-admin");
 const { DEFAULT_FROM, createMailTransport } = require("../services/mailService");
@@ -5,7 +6,7 @@ const { DEFAULT_FROM, createMailTransport } = require("../services/mailService")
 const { authenticateToken } = require("./auth");
 
 const router = express.Router();
-const db = admin.firestore();
+const db = getDb();
 
 // POST /api/internal/send-otp-email (no authentication required)
 

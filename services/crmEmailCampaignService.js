@@ -1,9 +1,10 @@
+const { getDb } = require("../config/firestore");
 const crypto = require("crypto");
 const admin = require("firebase-admin");
 
 const { DEFAULT_FROM, createMailTransport, htmlToText } = require("./mailService");
 
-const db = admin.firestore();
+const db = getDb();
 
 const CRM_CONTACTS_COLLECTION = "crm_contacts";
 const CRM_EMAIL_CAMPAIGNS_COLLECTION = "crmEmailCampaigns";

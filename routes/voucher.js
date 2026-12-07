@@ -1,8 +1,9 @@
+const { getDb } = require("../config/firestore");
 const express = require("express");
 const admin = require("firebase-admin");
 
 const router = express.Router();
-const db = admin.firestore();
+const db = getDb();
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;

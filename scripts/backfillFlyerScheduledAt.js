@@ -1,3 +1,4 @@
+const { DATABASE_ID, getDb } = require("../config/firestore");
 const admin = require("firebase-admin");
 
 function scheduledAtForFlyer(flyer) {
@@ -70,8 +71,8 @@ if (require.main === module) {
     const projectId = projectArg.slice("--project=".length);
     const apply = args.includes("--apply");
     admin.initializeApp({ projectId, credential: admin.credential.applicationDefault() });
-    console.log(`Project: ${projectId}; mode: ${apply ? "APPLY" : "DRY RUN"}`);
-    backfillFlyerScheduledAt(admin.firestore(), { apply })
+    console.log(`Project: ${projectId}; database: ${DATABASE_ID}; mode: ${apply ? "APPLY" : "DRY RUN"}`);
+    backfillFlyerScheduledAt(getDb(), { apply })
       .then((counts) => {
         console.log(JSON.stringify(counts));
         if (counts.invalid) process.exitCode = 1;

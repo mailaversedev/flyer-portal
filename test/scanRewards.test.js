@@ -11,6 +11,8 @@ const firebase = { firestore: () => ({
 }) };
 firebase.firestore.FieldValue = { increment: (value) => value };
 require.cache[firebasePath] = { id: firebasePath, filename: firebasePath, loaded: true, exports: firebase };
+const dbPath = require.resolve("../config/firestore");
+require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { getDb: firebase.firestore } };
 const router = require("../routes/lottery");
 
 function harness({ website = "https://example.com/", failCommit = false } = {}) {

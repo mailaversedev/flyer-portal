@@ -1,3 +1,4 @@
+const { getDb } = require("../config/firestore");
 const admin = require("firebase-admin");
 
 async function unreferencedImages(db, cutoffMs) {
@@ -31,7 +32,7 @@ async function unreferencedImages(db, cutoffMs) {
 
 if (require.main === module) {
   admin.initializeApp({ credential: admin.credential.applicationDefault() });
-  unreferencedImages(admin.firestore(), Date.now() - 7 * 86400000)
+  unreferencedImages(getDb(), Date.now() - 7 * 86400000)
     .then((images) => {
       console.log("Review only: re-check all current draft/public references before deleting any object.");
       console.log(JSON.stringify(images, null, 2));

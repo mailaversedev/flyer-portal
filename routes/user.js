@@ -1,10 +1,11 @@
+const { getDb } = require("../config/firestore");
 const express = require("express");
 const admin = require("firebase-admin");
 const bcrypt = require("bcryptjs");
 const { isValidOptionalPhoneNumber } = require("./auth/phoneNumber");
 
 const router = express.Router();
-const db = admin.firestore();
+const db = getDb();
 const ONBOARDING_GIFT_TOKENS = 50;
 const ONBOARDING_GIFT_SOURCE = "onboarding_gift";
 const ONBOARDING_GIFT_GRANTED_FIELD = "onboardingGiftGrantedAt";

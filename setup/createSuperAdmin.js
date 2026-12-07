@@ -1,3 +1,4 @@
+const { DATABASE_ID, getDb } = require("../config/firestore");
 const bcrypt = require("bcryptjs");
 const admin = require("firebase-admin");
 
@@ -101,7 +102,8 @@ const main = async () => {
   }
 
   ensureFirebase();
-  const db = admin.firestore();
+  const db = getDb();
+  console.log(`Firestore database: ${DATABASE_ID}`);
 
   const existingStaffQuery = await db
     .collection("staffs")

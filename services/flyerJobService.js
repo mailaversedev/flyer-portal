@@ -1,6 +1,7 @@
+const { getDb } = require("../config/firestore");
 const admin = require("firebase-admin");
 
-const db = admin.firestore();
+const db = getDb();
 
 const USER_PAGE_SIZE = 500;
 const FCM_BATCH_SIZE = 500;

@@ -19,6 +19,7 @@ EMAIL_RE = re.compile(r"^[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}$", re.IGNORECAS
 NON_DIGIT_RE = re.compile(r"\D+")
 HK_PHONE_LENGTHS = {8, 11, 12}
 DEFAULT_COLLECTION = "crm_contacts"
+DEFAULT_DATABASE_ID = "mailaverse-enterprise"
 
 
 @dataclass(frozen=True)
@@ -216,7 +217,7 @@ def get_firestore_client(credentials_path: Path):
         raise SystemExit(f"Credentials file not found: {credentials_path}")
 
     firebase_admin.initialize_app(credentials.Certificate(str(credentials_path)))
-    return firestore.client()
+    return firestore.client(database_id=DEFAULT_DATABASE_ID)
 
 
 def write_to_firestore(candidates: list[ImportCandidate], collection: str, credentials_path: Path, batch_size: int) -> None:
@@ -224,6 +225,7 @@ def write_to_firestore(candidates: list[ImportCandidate], collection: str, crede
         raise SystemExit("--batch-size must be greater than 0.")
 
     client = get_firestore_client(credentials_path)
+    print(f"Firestore database: {DEFAULT_DATABASE_ID}")
     total = len(candidates)
     written = 0
     batch = client.batch()

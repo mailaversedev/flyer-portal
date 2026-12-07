@@ -1,3 +1,4 @@
+const { getDb } = require("./config/firestore");
 const path = require("path");
 const express = require("express");
 const admin = require("firebase-admin");
@@ -23,7 +24,7 @@ admin.initializeApp({
 });
 
 // Configure Firestore to ignore undefined properties globally
-admin.firestore().settings({ ignoreUndefinedProperties: true });
+getDb().settings({ ignoreUndefinedProperties: true });
 
 // Import Routes
 const flyerRoutes = require("./routes/flyer/index");
@@ -68,7 +69,7 @@ app.use("/api/payment", authenticateToken, paymentRoutes); // /api/payment/add-t
 app.use("/api/coupon", authenticateToken, couponRoutes); // /api/coupon/claim, /api/coupon/my-coupons
 
 // Server-rendered public pages must be registered before the static SPA fallback.
-app.use(createEventCheckinRouter({ db: admin.firestore() }));
+app.use(createEventCheckinRouter({ db: getDb() }));
 
 // Serve static files from the React app build directory
 app.use(express.static(path.join(__dirname, "build")));

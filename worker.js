@@ -1,3 +1,4 @@
+const { getDb } = require("./config/firestore");
 const admin = require("firebase-admin");
 
 if (!admin.apps.length) {
@@ -7,7 +8,7 @@ if (!admin.apps.length) {
   });
 }
 
-admin.firestore().settings({ ignoreUndefinedProperties: true });
+getDb().settings({ ignoreUndefinedProperties: true });
 
 const {
   processQueuedFlyerJobs,

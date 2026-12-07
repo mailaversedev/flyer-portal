@@ -34,6 +34,9 @@ test("campaign engagement counts distinct users per flyer and is company scoped"
     },
   };
   const adminPath = require.resolve("firebase-admin");
+  const dbPath = require.resolve("../config/firestore");
+  const savedDb = require.cache[dbPath];
+  require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { getDb: () => db } };
   const routerPath = require.resolve("../routes/coupon");
   const savedAdmin = require.cache[adminPath];
   const savedRouter = require.cache[routerPath];
@@ -63,6 +66,8 @@ test("campaign engagement counts distinct users per flyer and is company scoped"
     db.collectionGroup = () => { throw new Error("query failed"); };
     assert.equal((await invoke({ companyId: "shop" })).code, 500);
   } finally {
+    if (savedDb) require.cache[dbPath] = savedDb;
+    else delete require.cache[dbPath];
     if (savedAdmin) require.cache[adminPath] = savedAdmin;
     else delete require.cache[adminPath];
     if (savedRouter) require.cache[routerPath] = savedRouter;

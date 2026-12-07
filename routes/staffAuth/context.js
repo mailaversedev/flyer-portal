@@ -1,3 +1,4 @@
+const { getDb } = require("../../config/firestore");
 const admin = require("firebase-admin");
 
 const { authenticateToken } = require("../auth");
@@ -8,7 +9,7 @@ const {
 } = require("../../services/companyWalletService");
 const authContext = require("../auth/context");
 
-const db = admin.firestore();
+const db = getDb();
 
 const JWT_SECRET = process.env.JWT_SECRET;
 

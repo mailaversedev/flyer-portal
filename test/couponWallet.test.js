@@ -35,6 +35,9 @@ test("coupon wallet keeps claim order and restores missing visible flyer logos",
     }),
   });
   const adminPath = require.resolve("firebase-admin");
+  const dbPath = require.resolve("../config/firestore");
+  const savedDb = require.cache[dbPath];
+  require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { getDb: () => ({ collection }) } };
   const routerPath = require.resolve("../routes/coupon");
   const savedAdmin = require.cache[adminPath];
   const savedRouter = require.cache[routerPath];
@@ -68,6 +71,8 @@ test("coupon wallet keeps claim order and restores missing visible flyer logos",
     assert.equal(after.data[0].isUsed, true);
     assert.equal(after.data[0].companyIcon, "https://example.com/saved.png");
   } finally {
+    if (savedDb) require.cache[dbPath] = savedDb;
+    else delete require.cache[dbPath];
     if (savedAdmin) require.cache[adminPath] = savedAdmin;
     else delete require.cache[adminPath];
     if (savedRouter) require.cache[routerPath] = savedRouter;

@@ -45,6 +45,9 @@ function harness(initialPhone = "+85291234567") {
   };
 
   const adminPath = require.resolve("firebase-admin");
+  const dbPath = require.resolve("../config/firestore");
+  const originalDb = require.cache[dbPath];
+  require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { getDb: () => db } };
   const userPath = require.resolve("../routes/user");
   const originalAdmin = require.cache[adminPath];
   const originalUser = require.cache[userPath];
@@ -59,6 +62,8 @@ function harness(initialPhone = "+85291234567") {
   try {
     router = require(userPath);
   } finally {
+    if (originalDb) require.cache[dbPath] = originalDb;
+    else delete require.cache[dbPath];
     if (originalAdmin) require.cache[adminPath] = originalAdmin;
     else delete require.cache[adminPath];
     if (originalUser) require.cache[userPath] = originalUser;
