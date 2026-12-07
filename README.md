@@ -124,6 +124,22 @@ coupon is redeemed separately. Older mobile apps may claim all eligible coupons
 or display and claim only the first coupon; the first claim keeps the original
 flyer-based ID.
 
+### Campaign dashboard rates
+
+- Grabbed rate is reward claims divided by the campaign's maximum reward
+  claims. Estimated reach is not the denominator.
+- Coupon inventory downloaded is the sum of coupon claims divided by the sum of
+  allocated coupon quantities. If any coupon is unlimited, or the campaign
+  has no coupons, the rate is unavailable.
+- User-reported coupon use is the number of distinct users who marked at least
+  one campaign coupon as used divided by the number of distinct campaign
+  coupon downloaders. It is not a merchant-verified redemption rate. Claims
+  are grouped from `users/*/coupons` using their recorded `companyId` and
+  `claimedAt`; records missing either field are not included. The endpoint
+  uses the same Firestore collection-group query and index as company claims.
+  It reads all matching company claims, so read costs grow with claim history.
+  The overall user count deduplicates across the displayed campaigns.
+
 The selected-claim endpoint is `POST /api/coupon/claim-selected` with
 `flyerId` and `couponId`. It returns one entry in either `data.claimed` or
 `data.skipped`, including the current download count; a skipped entry includes
@@ -133,8 +149,7 @@ Deploy the API and public site before the mobile app and merchant portal. For a
 staged rollout, build the portal with `REACT_APP_ENABLE_MULTI_COUPONS=false`
 to hide multi-coupon authoring until the clients are ready, then rebuild with
 the flag unset or `true`. Existing flyers and coupon claims remain compatible.
-Coupon download totals count coupons, not unique users; download rate is
-coupon downloads divided by users reached times the number of flyer coupons.
+Coupon download totals count coupons, not unique users.
 
 Focused server checks:
 

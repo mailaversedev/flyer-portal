@@ -2,7 +2,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import "./UserMetrics.css";
 
-const UserMetrics = ({ totalInteracted, avgBrowseRate, totalCouponDownloaded }) => {
+const UserMetrics = ({ totalInteracted, avgBrowseRate, totalCouponDownloaded, totalConverted }) => {
   const { t, i18n } = useTranslation();
   return (
     <div className="user-metrics">
@@ -31,7 +31,7 @@ const UserMetrics = ({ totalInteracted, avgBrowseRate, totalCouponDownloaded }) 
           <div className="metric-label">{t("dashboard.downloaded")}</div>
         </div>
         <div className="metric-item">
-          <div className="metric-value">-</div>
+          <div className="metric-value">{totalConverted ?? "-"}</div>
           <div className="metric-label">{t("dashboard.converted")}</div>
         </div>
       </div>

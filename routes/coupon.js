@@ -370,6 +370,55 @@ router.post("/claim", async (req, res) => {
   }
 });
 
+// GET /campaign-engagement - Distinct coupon downloaders and users by campaign
+router.get("/campaign-engagement", async (req, res) => {
+  const companyId = req.user.companyId;
+  if (!companyId) {
+    return res.status(400).json({ success: false, message: "Company ID is required" });
+  }
+
+  const flyerIds = typeof req.query.flyerIds === "string" ? req.query.flyerIds.split(",") : [];
+  if (!flyerIds.length || flyerIds.length > 100 ||
+      flyerIds.some((id) => !id || id.includes("/"))) {
+    return res.status(400).json({ success: false, message: "Provide between 1 and 100 flyer IDs" });
+  }
+  const selectedFlyers = new Set(flyerIds);
+  try {
+    const snapshot = await db.collectionGroup("coupons")
+      .where("companyId", "==", companyId)
+      .orderBy("claimedAt", "desc")
+      .get();
+    const campaigns = new Map();
+    const allDownloaders = new Set();
+    const allUsed = new Set();
+    snapshot.docs.forEach((doc) => {
+      const path = doc.ref.path.split("/");
+      const claim = doc.data();
+      if (path.length !== 4 || path[0] !== "users" || path[2] !== "coupons" ||
+          typeof claim.flyerId !== "string" || !selectedFlyers.has(claim.flyerId)) return;
+      if (!campaigns.has(claim.flyerId)) {
+        campaigns.set(claim.flyerId, { downloaders: new Set(), used: new Set() });
+      }
+      const campaign = campaigns.get(claim.flyerId);
+      campaign.downloaders.add(path[1]);
+      allDownloaders.add(path[1]);
+      if (claim.isUsed === true) {
+        campaign.used.add(path[1]);
+        allUsed.add(path[1]);
+      }
+    });
+    const data = Object.fromEntries([...campaigns].map(([flyerId, counts]) => [
+      flyerId, { downloaders: counts.downloaders.size, used: counts.used.size },
+    ]));
+    return res.status(200).json({
+      success: true, data, summary: { downloaders: allDownloaders.size, used: allUsed.size },
+    });
+  } catch (error) {
+    console.error("Error fetching campaign coupon engagement:", error);
+    return res.status(500).json({ success: false, message: "Failed to fetch campaign coupon engagement" });
+  }
+});
+
 // GET /company-claims - Get paginated claims for flyers owned by the current company
 router.get("/company-claims", async (req, res) => {
   try {

@@ -48,6 +48,7 @@ const BudgetCard = ({ metrics }) => {
             totalCouponDownloaded={metrics?.totalCouponDownloaded || 0}
             totalInteracted={metrics?.totalInteracted || 0}
             avgBrowseRate={metrics?.avgBrowseRate || 0}
+            totalConverted={metrics?.totalConverted}
           />
         </div>
         <div className="budget-amount">

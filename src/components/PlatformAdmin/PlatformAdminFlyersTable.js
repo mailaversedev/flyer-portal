@@ -1,6 +1,7 @@
 import React from "react";
 
 import { tokensToHkd } from "../../config/billingConfig";
+import { campaignCoupons, couponDownloadRate, formatRate, grabbedRate } from "../../utils/CampaignMetrics";
 import { formatDate, getFlyerStatusLabel } from "./index";
 
 export const PlatformAdminFlyersTable = ({
@@ -14,13 +15,10 @@ export const PlatformAdminFlyersTable = ({
 }) => {
   const formattedFlyers = flyers.map((flyer) => {
     const lottery = flyer.lottery || {};
-    const coupons = Array.isArray(flyer.coupons) ? flyer.coupons : [flyer.coupon || {}];
-    const maxUsers = Number(lottery.maxUsers) || 0;
-    const claims = Number(lottery.claims) || 0;
+    const coupons = campaignCoupons(flyer);
     const totalReached = Number(lottery.userReached) || 0;
-    const browseRate = maxUsers > 1 ? (claims / (maxUsers - 1)) * 100 : 0;
-    const downloadCount = coupons.reduce((sum, coupon) => sum + (Number(coupon.downloadCount) || 0), 0);
-    const downloadRate = totalReached > 0 && coupons.length > 0 ? (downloadCount / (totalReached * coupons.length)) * 100 : 0;
+    const browseRate = grabbedRate(lottery);
+    const downloadRate = couponDownloadRate(coupons);
     return {
       id: flyer.id,
       flyerType: flyer.type || "",
@@ -30,10 +28,10 @@ export const PlatformAdminFlyersTable = ({
       status: getFlyerStatusLabel(flyer.status),
       adType: flyer.type ? flyer.type.charAt(0).toUpperCase() + flyer.type.slice(1) : "-",
       totalReached,
-      browseRate: browseRate > 0 ? `${browseRate.toFixed(2)}%` : "-",
+      browseRate: formatRate(browseRate),
       totalBudget: lottery.pool ? `HK$${tokensToHkd(lottery.pool).toFixed(2)}` : "-",
       remainingPool: lottery.remaining ? `HK$${tokensToHkd(lottery.remaining).toFixed(2)}` : "-",
-      downloadRate: downloadRate > 0 ? `${downloadRate.toFixed(2)}%` : "-",
+      downloadRate: formatRate(downloadRate),
       createdAt: formatDate(flyer.createdAt),
       rawStatus: flyer.status || "",
     };

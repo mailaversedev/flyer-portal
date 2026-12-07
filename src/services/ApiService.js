@@ -606,6 +606,11 @@ class ApiService {
     return this.makeRequest(`/api/coupon/company-claims?${params.toString()}`);
   }
 
+  static async getCampaignCouponEngagement(flyerIds) {
+    const params = new URLSearchParams({ flyerIds: flyerIds.join(",") });
+    return this.makeRequest(`/api/coupon/campaign-engagement?${params}`);
+  }
+
   static async getAdminVoucherRedemptions({ limit = 50, cursor = "" } = {}) {
     const params = new URLSearchParams({ limit: String(limit) });
 
