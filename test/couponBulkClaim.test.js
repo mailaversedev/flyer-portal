@@ -1,9 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { prepareFlyerCoupons, claimDocumentId } = require("../services/flyerCoupons");
+const { updateCompanyCoupon } = require("../services/companyCouponEditing");
 
 test("legacy and bulk claims coexist without duplicating or exceeding coupon limits", async () => {
   const docs = new Map();
+  let beforeTransaction;
   function ref(path) {
     return {
       id: path.split("/").at(-1),
@@ -16,7 +18,7 @@ test("legacy and bulk claims coexist without duplicating or exceeding coupon lim
     return { doc: (id) => ref(`${path}/${id}`) };
   }
   function snapshot(path) {
-    return { exists: docs.has(path), data: () => docs.get(path) };
+    return { id: path.split("/").at(-1), ref: ref(path), exists: docs.has(path), data: () => docs.get(path) };
   }
   function apply(refValue, data, merge) {
     const old = docs.get(refValue.path) || {};
@@ -30,6 +32,11 @@ test("legacy and bulk claims coexist without duplicating or exceeding coupon lim
   const db = {
     collection,
     runTransaction: async (callback) => {
+      if (beforeTransaction) {
+        const callback = beforeTransaction;
+        beforeTransaction = null;
+        callback();
+      }
       const writes = [];
       const transaction = {
         get: async (reference) => snapshot(reference.path),
@@ -124,6 +131,31 @@ test("legacy and bulk claims coexist without duplicating or exceeding coupon lim
     const legacy = await invoke("/claim-selected", "legacy", "primary");
     assert.equal(legacy.body.data.claimed[0].couponId, "primary");
     assert.equal(docs.get("users/legacy/coupons/flyer").flyerCouponId, "primary");
+
+    docs.set("flyers/flyer", {
+      type: "qr", status: "active", companyId: "merchant",
+      coupon: { couponType: "fixed", termsConditions: "Before edit" },
+    });
+    beforeTransaction = () => {
+      docs.set("flyers/flyer", {
+        ...docs.get("flyers/flyer"),
+        coupon: { couponType: "free", termsConditions: "After edit" },
+      });
+    };
+    const concurrentClaim = await invoke("/claim", "concurrent");
+    assert.equal(concurrentClaim.statusCode, 201);
+    assert.equal(concurrentClaim.body.data.termsConditions, "After edit");
+    assert.equal(docs.get("users/concurrent/coupons/flyer").couponType, "free");
+    await updateCompanyCoupon({
+      db, companyId: "merchant", couponId: "flyer",
+      changes: { termsConditions: "Edited for future claims", couponType: "fixed" },
+    });
+    const futureClaim = await invoke("/claim-selected", "after-edit", "primary");
+    assert.equal(futureClaim.statusCode, 200);
+    assert.equal(docs.get("users/after-edit/coupons/flyer").termsConditions, "Edited for future claims");
+    assert.equal(docs.get("users/after-edit/coupons/flyer").couponType, "fixed");
+    assert.equal(docs.get("users/concurrent/coupons/flyer").termsConditions, "After edit");
+    assert.equal(docs.get("companies/merchant/coupons/flyer").termsConditions, "Edited for future claims");
   } finally {
     if (savedDb) require.cache[dbPath] = savedDb;
     else delete require.cache[dbPath];

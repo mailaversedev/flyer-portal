@@ -15,6 +15,7 @@ function normalizeCompanyCouponEntry({ flyerId, companyId, flyerData, coupon: co
     typeof coupon.expiredDate === "string" ? coupon.expiredDate.trim() : "";
 
   return {
+    flyerId,
     couponType: coupon.couponType,
     couponFile:
       typeof coupon.couponFile === "string" ? coupon.couponFile : null,

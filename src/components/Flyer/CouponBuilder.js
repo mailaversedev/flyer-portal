@@ -220,7 +220,7 @@ const DigitalCoupon = ({
   );
 };
 
-const SingleCouponBuilder = ({ data, onUpdate, preview, hasCoupon = true, selectionKey }) => {
+const SingleCouponBuilder = ({ data, onUpdate, preview, hasCoupon = true, selectionKey, showSavedCoupons = true }) => {
   const { t } = useTranslation();
   const couponData = data?.coupon || {};
   const hasCustomCouponPreview = Boolean(couponData.couponFile);
@@ -236,7 +236,7 @@ const SingleCouponBuilder = ({ data, onUpdate, preview, hasCoupon = true, select
   useEffect(() => {
     let isMounted = true;
 
-    if (isSuperAdmin()) {
+    if (!showSavedCoupons || isSuperAdmin()) {
       setSavedCoupons([]);
       setCouponLoadError("");
       setIsLoadingCoupons(false);
@@ -274,7 +274,7 @@ const SingleCouponBuilder = ({ data, onUpdate, preview, hasCoupon = true, select
     return () => {
       isMounted = false;
     };
-  }, [t]);
+  }, [t, showSavedCoupons]);
 
   const handleInputChange = (field, value) => {
     const updatedData = {
@@ -380,7 +380,7 @@ const SingleCouponBuilder = ({ data, onUpdate, preview, hasCoupon = true, select
 
           {hasCoupon ? (
           <div className="form-section">
-            <div className="form-group">
+            {showSavedCoupons && <div className="form-group">
               <label className="form-label">{t("couponBuilder.savedCoupons")}</label>
               <select
                 className="form-select"
@@ -403,7 +403,7 @@ const SingleCouponBuilder = ({ data, onUpdate, preview, hasCoupon = true, select
               {!isLoadingCoupons && couponLoadError && (
                 <div className="field-helper-text error">{couponLoadError}</div>
               )}
-            </div>
+            </div>}
 
             <div className="form-group">
               <label className="form-label">{t("couponBuilder.couponType")}</label>
@@ -442,7 +442,7 @@ const SingleCouponBuilder = ({ data, onUpdate, preview, hasCoupon = true, select
                   onChange={(e) =>
                     handleInputChange("discountValue", e.target.value)
                   }
-                  disabled={!!couponData.couponFile}
+                  disabled={showSavedCoupons && !!couponData.couponFile}
                 />
               </div>
             )}
@@ -457,7 +457,7 @@ const SingleCouponBuilder = ({ data, onUpdate, preview, hasCoupon = true, select
                 onChange={(e) =>
                   handleInputChange("itemDescription", e.target.value)
                 }
-                disabled={!!couponData.couponFile}
+                disabled={showSavedCoupons && !!couponData.couponFile}
               />
             </div>
 
@@ -486,6 +486,7 @@ const SingleCouponBuilder = ({ data, onUpdate, preview, hasCoupon = true, select
                 />
                 <button
                   className="upload-button"
+                  type="button"
                   onClick={() =>
                     document.getElementById("coupon-upload").click()
                   }
@@ -704,11 +705,11 @@ const SingleCouponBuilder = ({ data, onUpdate, preview, hasCoupon = true, select
   );
 };
 
-const CouponBuilder = ({ data, onUpdate, multiple = false }) => {
+const CouponBuilder = ({ data, onUpdate, multiple = false, showSavedCoupons = true }) => {
   const { t } = useTranslation();
   const [selected, setSelected] = useState(0);
   const [removalVersion, setRemovalVersion] = useState(0);
-  if (!multiple) return <SingleCouponBuilder data={data} onUpdate={onUpdate} />;
+  if (!multiple) return <SingleCouponBuilder data={data} onUpdate={onUpdate} showSavedCoupons={showSavedCoupons} />;
 
   const coupons = Array.isArray(data.coupons) ? data.coupons : [data.coupon || {}];
   const updateCoupons = (next, index) => {

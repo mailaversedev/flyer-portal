@@ -5,6 +5,7 @@ const {
   isCompanyCouponAvailable,
   mapCompanyCouponDoc,
 } = require("../../services/companyCouponLibrary");
+const { updateCompanyCoupon, validateCouponChanges } = require("../../services/companyCouponEditing");
 
 module.exports = function createCompanyRouter(context) {
   const { db } = context;
@@ -156,6 +157,73 @@ module.exports = function createCompanyRouter(context) {
         success: false,
         message: "Failed to fetch company coupons",
         error: error.message,
+      });
+    }
+  });
+
+  router.get("/company/me/coupons/:couponId", authenticateToken, async (req, res) => {
+    const companyId = req.user.companyId;
+    if (!companyId) return res.status(400).json({ success: false, message: "Company ID is required" });
+    if (req.params.couponId.includes("/")) return res.status(400).json({ success: false, message: "Invalid coupon ID" });
+    try {
+      const doc = await db.collection("companies").doc(companyId)
+        .collection("coupons").doc(req.params.couponId).get();
+      if (!doc.exists) return res.status(404).json({ success: false, message: "Coupon not found" });
+      return res.status(200).json({ success: true, data: mapCompanyCouponDoc(doc) });
+    } catch (error) {
+      console.error("Error fetching company coupon:", error);
+      return res.status(500).json({ success: false, message: "Failed to fetch coupon" });
+    }
+  });
+
+  router.patch("/company/me/coupons/:couponId", authenticateToken, async (req, res) => {
+    const companyId = req.user.companyId;
+    const { couponId } = req.params;
+    const { coupon, expectedUpdatedAt } = req.body || {};
+
+    if (!companyId) {
+      return res.status(400).json({
+        success: false,
+        message: "Company ID is required",
+      });
+    }
+
+    if (!couponId || couponId.includes("/") ||
+        (expectedUpdatedAt !== undefined && expectedUpdatedAt !== null && typeof expectedUpdatedAt !== "string")) {
+      return res.status(400).json({ success: false, message: "Invalid coupon ID or revision" });
+    }
+    try {
+      validateCouponChanges(coupon);
+    } catch (error) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+
+    try {
+      const updated = await updateCompanyCoupon({ db, companyId, couponId, changes: coupon, expectedUpdatedAt });
+      return res.status(200).json({
+        success: true,
+        data: mapCompanyCouponDoc({
+          id: couponId,
+          data: () => updated,
+        }),
+      });
+    } catch (error) {
+      if (error.message === "__COUPON_NOT_FOUND__") {
+        return res.status(404).json({ success: false, message: "Coupon not found" });
+      }
+      if (error.message === "__SOURCE_NOT_FOUND__" || error.message === "__COUPON_CHANGED__" ||
+          error.message === "__QUANTITY_BELOW_CLAIMS__") {
+        const messages = {
+          __SOURCE_NOT_FOUND__: "The source flyer or coupon could not be found.",
+          __COUPON_CHANGED__: "The coupon changed. Reload it before saving.",
+          __QUANTITY_BELOW_CLAIMS__: "Quantity cannot be less than the number already claimed.",
+        };
+        return res.status(409).json({ success: false, message: messages[error.message] });
+      }
+      console.error("Error updating company coupon:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to update coupon",
       });
     }
   });

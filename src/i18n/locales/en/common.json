@@ -608,7 +608,16 @@
     "noExpiry": "No expiry",
     "couponFile": "Coupon File",
     "qrCode": "QR Code",
-    "barcode": "Barcode"
+    "barcode": "Barcode",
+    "actions": "Actions",
+    "editCoupon": "Edit coupon",
+    "editTitle": "Edit coupon",
+    "editHint": "Changes apply to the source flyer and future claims. Already-claimed coupons keep their original details.",
+    "loadError": "Failed to load coupon.",
+    "save": "Save",
+    "saving": "Saving...",
+    "cancel": "Cancel",
+    "saveError": "Failed to save coupon."
   },
   "flyerPage": {
     "title": "Types of Flyer Distribution",

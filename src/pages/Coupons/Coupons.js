@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import ApiService from "../../services/ApiService";
 import "./Coupons.css";
 
@@ -126,6 +127,7 @@ const Coupons = () => {
                   <th>{t("couponLibraryPage.expiryDate")}</th>
                   <th>{t("couponLibraryPage.assets")}</th>
                   <th>{t("couponLibraryPage.terms")}</th>
+                  <th>{t("couponLibraryPage.actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -152,6 +154,11 @@ const Coupons = () => {
                     </td>
                     <td className="coupon-library-terms" title={coupon.termsConditions || t("couponLibraryPage.none")}>
                       {coupon.termsConditions || t("couponLibraryPage.none")}
+                    </td>
+                    <td className="coupon-library-actions">
+                      <Link className="coupon-library-action" to={`/coupons/${encodeURIComponent(coupon.id)}/edit`}>
+                        {t("couponLibraryPage.editCoupon")}
+                      </Link>
                     </td>
                   </tr>
                 ))}

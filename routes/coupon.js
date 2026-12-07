@@ -212,31 +212,7 @@ router.post("/claim", async (req, res) => {
     const flyerRef = db.collection("flyers").doc(flyerId);
 
     // 3. Create Coupon/Claim record
-    const couponData = {
-      userId,
-      flyerId,
-      companyId: flyerData.companyId || null,
-      companyIcon: flyerData.companyIcon || "",
-
-      // Coupon Details from Flyer Data
-      couponType: coupon.couponType,
-      couponFile: coupon.couponFile || null,
-      qrCodeImage: coupon.qrCodeImage || null,
-      barcodeImage: coupon.barcodeImage || null,
-      termsConditions: coupon.termsConditions || "",
-      expiredDate: coupon.expiredDate || "",
-      discountValue: coupon.discountValue || "",
-      itemDescription: coupon.itemDescription || "",
-      promotionCode: coupon.promotionCode || "",
-
-      status: "active", // active, used, expired
-      claimedAt: new Date().toISOString(),
-      isUsed: false,
-      usedAmount: null,
-      receiptImageUrl: null,
-    };
-
-    await db.runTransaction(async (transaction) => {
+    const couponData = await db.runTransaction(async (transaction) => {
       // Re-check flyer data within transaction
       const flyerDoc = await transaction.get(flyerRef);
       if (!flyerDoc.exists) {
@@ -270,6 +246,25 @@ router.post("/claim", async (req, res) => {
         companyStatsDoc = await transaction.get(companyStatsRef);
       }
 
+      const couponData = {
+        userId, flyerId,
+        companyId: flyerData.companyId || null,
+        companyIcon: flyerData.companyIcon || "",
+        couponType: coupon.couponType,
+        couponFile: coupon.couponFile || null,
+        qrCodeImage: coupon.qrCodeImage || null,
+        barcodeImage: coupon.barcodeImage || null,
+        termsConditions: coupon.termsConditions || "",
+        expiredDate: coupon.expiredDate || "",
+        discountValue: coupon.discountValue || "",
+        itemDescription: coupon.itemDescription || "",
+        promotionCode: coupon.promotionCode || "",
+        status: "active",
+        claimedAt: new Date().toISOString(),
+        isUsed: false,
+        usedAmount: null,
+        receiptImageUrl: null,
+      };
       transaction.set(claimRef, couponData);
 
       if (userStatsDoc.exists) {
@@ -334,6 +329,7 @@ router.post("/claim", async (req, res) => {
           flyerId, companyId: flyerData.companyId, flyerData, coupon: flyerUpdate.coupon,
         }), { merge: true });
       }
+      return couponData;
     });
 
     res.status(201).json({

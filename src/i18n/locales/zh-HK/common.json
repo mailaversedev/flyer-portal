@@ -610,7 +610,16 @@
     "noExpiry": "沒有到期日",
     "couponFile": "優惠券檔案",
     "qrCode": "QR Code",
-    "barcode": "條碼"
+    "barcode": "條碼",
+    "actions": "操作",
+    "editCoupon": "編輯優惠券",
+    "editTitle": "編輯優惠券",
+    "editHint": "更改會套用至原有傳單及日後領取的優惠券，已領取的優惠券會保留原有資料。",
+    "loadError": "載入優惠券失敗。",
+    "save": "儲存",
+    "saving": "正在儲存...",
+    "cancel": "取消",
+    "saveError": "儲存優惠券失敗。"
   },
   "flyerPage": {
     "title": "傳單派發類型",

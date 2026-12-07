@@ -231,8 +231,19 @@ CI=true npm run test:frontend -- --watchAll=false --runInBand test/frontend/page
 
 ## Flyer coupons
 
-Leaflet and QR flyers can contain up to five coupons. Coupon details and order
-are fixed after publication. The mobile app lets users select and claim one
+Leaflet and QR flyers can contain up to five coupons. Coupon order is fixed after
+publication. Merchants can edit coupon details from the Coupons page; changes
+update the source flyer and reusable library entry atomically and apply to future
+claims. Existing claimed coupons retain their original details. Coupon quantities
+cannot be lowered below the number already claimed. The editor reports a conflict
+if the coupon changed while it was open; reload before saving again. Older secondary
+library entries lack a source reference and require a scan of the company's flyers
+on their first edit. Missing or ambiguous source coupons cannot be edited.
+The authenticated `GET /api/company/me/coupons/:couponId` and
+`PATCH /api/company/me/coupons/:couponId` endpoints read and update company-owned
+coupons. PATCH accepts a `coupon` object containing editable fields and an optional
+`expectedUpdatedAt` revision.
+The mobile app lets users select and claim one
 eligible coupon at a time; users may separately claim other eligible coupons.
 The API checks each selected coupon for previous claims, expiry and availability.
 Expiry dates are inclusive through the specified UTC calendar date. Each saved

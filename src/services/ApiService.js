@@ -549,6 +549,17 @@ class ApiService {
     return this.makeRequest("/api/company/me/coupons");
   }
 
+  static async getCompanyCoupon(couponId) {
+    return this.makeRequest(`/api/company/me/coupons/${encodeURIComponent(couponId)}`);
+  }
+
+  static async updateCompanyCoupon(couponId, coupon, expectedUpdatedAt) {
+    return this.makeRequest(`/api/company/me/coupons/${encodeURIComponent(couponId)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ coupon, expectedUpdatedAt }),
+    });
+  }
+
   static async getCompanyWallet() {
     return this.makeRequest("/api/payment/wallet");
   }

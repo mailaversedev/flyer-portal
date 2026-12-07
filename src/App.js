@@ -4,6 +4,7 @@ import { ToastContainer } from 'react-toastify';
 import Layout from "./components/Layout/Layout";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Coupons from "./pages/Coupons/Coupons";
+import CouponEdit from "./pages/Coupons/CouponEdit";
 import CouponClaims from "./pages/Coupons/CouponClaims";
 import Marketplace from "./pages/Marketplace/Marketplace";
 import Flyer from "./pages/Flyer/Flyer";
@@ -83,6 +84,14 @@ function App() {
                       element={
                         <SuperAdminRedirect>
                           <CouponClaims />
+                        </SuperAdminRedirect>
+                      }
+                    />
+                    <Route
+                      path="/coupons/:couponId/edit"
+                      element={
+                        <SuperAdminRedirect>
+                          <CouponEdit />
                         </SuperAdminRedirect>
                       }
                     />

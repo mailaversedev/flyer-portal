@@ -92,6 +92,47 @@
   font-weight: 600;
 }
 
+.coupon-library-actions {
+  white-space: nowrap;
+}
+
+.coupon-library-action {
+  display: inline-block;
+  margin: 0 6px 6px 0;
+  padding: 8px 12px;
+  border: 1px solid #6366f1;
+  border-radius: 8px;
+  background: #4f46e5;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.coupon-library-action.secondary {
+  border-color: #64748b;
+  background: transparent;
+  color: #e2e8f0;
+}
+
+.coupon-library-action:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.coupon-edit-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.coupon-edit-actions {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
 .coupon-library-state {
   padding: 40px 24px;
   color: #cbd5e1;
