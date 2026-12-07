@@ -15,7 +15,7 @@ const dbPath = require.resolve("../config/firestore");
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { getDb: firebase.firestore } };
 const router = require("../routes/lottery");
 
-function harness({ website = "https://example.com/", failCommit = false } = {}) {
+function harness({ website = "https://example.com/", failCommit = false, commitError } = {}) {
   const flyer = { type: "qr", status: "active", website, rewardPolicy: "qr_scan_v1", lottery: {}, targetBudget: { budget: 500 } };
   const writes = [];
   const claimRef = { kind: "claim" };
@@ -43,6 +43,7 @@ function harness({ website = "https://example.com/", failCommit = false } = {}) 
         update(ref, data) { writes.push({ kind: ref.kind, data }); },
         set(ref, data) { writes.push({ kind: ref.kind, data }); },
       });
+      if (commitError) throw commitError;
       if (failCommit) throw new Error("commit failed");
       return result;
     },
@@ -80,5 +81,24 @@ test("a failed transaction commit does not return a successful reward", async ()
   const f = harness({ failCommit: true });
   const res = await f.invoke("POST", "https://example.com/");
   assert.equal(res.statusCode, 500);
-  assert.equal(res.body.success, false);
+  assert.deepEqual(res.body, { success: false, message: "Internal server error" });
+});
+
+test("unexpected errors with status codes do not expose exception details", async () => {
+  const f = harness({ commitError: Object.assign(new Error("private database detail"), { status: 503 }) });
+  const res = await f.invoke("POST", "https://example.com/");
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(res.body, { success: false, message: "Internal server error" });
+});
+
+test("known claim errors retain their safe status and message", async () => {
+  for (const [status, message] of [
+    [409, "Flyer is no longer eligible for this scan reward"],
+    [404, "User wallet not found"],
+  ]) {
+    const f = harness({ commitError: Object.assign(new Error(message), { status }) });
+    const res = await f.invoke("POST", "https://example.com/");
+    assert.equal(res.statusCode, status);
+    assert.deepEqual(res.body, { success: false, message });
+  }
 });

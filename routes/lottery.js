@@ -402,14 +402,16 @@ async function claimLottery(req, res) {
     });
     return res.status(200).json(result);
   } catch (error) {
-    if (error.status) {
+    if (
+      (error?.status === 409 && error.message === "Flyer is no longer eligible for this scan reward") ||
+      (error?.status === 404 && error.message === "User wallet not found")
+    ) {
       return res.status(error.status).json({ success: false, message: error.message });
     }
     console.error("Lottery error:", error);
     res.status(500).json({
       success: false,
       message: "Internal server error",
-      error: error.message,
     });
   }
 }
