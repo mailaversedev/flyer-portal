@@ -14,11 +14,13 @@ const createCouponClaimsRouter = require("./couponClaims");
 const createVoucherRedemptionsRouter = require("./voucherRedemptions");
 const createAdminEventsRouter = require("./events");
 const createJetsoPostsRouter = require("./jetsoPosts");
+const createAdminSearchRouter = require("./search");
 
 const router = express.Router();
 
 router.use(authenticateToken, context.requireSuperAdmin);
 
+router.use(createAdminSearchRouter(context));
 router.use(createJetsoPostsRouter(context));
 router.use(createAdminEventsRouter(context));
 

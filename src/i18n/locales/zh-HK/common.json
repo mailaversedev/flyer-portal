@@ -345,6 +345,14 @@
     "comingSoon": "即將推出"
   },
   "adminPage": {
+    "searchFlyers": "搜尋宣傳單張標題",
+    "searchUsers": "搜尋用戶名稱及電郵",
+    "searchCompanies": "搜尋公司資料",
+    "searchCreditRequests": "搜尋信貸申請資料",
+    "searchBlog": "搜尋文章標題",
+    "searchError": "搜尋失敗。",
+    "searchRetry": "重試",
+    "searchEmpty": "沒有符合的記錄。",
     "kpayTestTitle": "KPay 信用卡 UAT 測試",
     "kpayTestDescription": "建立 HK$5.00 的 KPay UAT 測試交易。測試交易不會增加公司錢包餘額。請只使用 KPay 測試信用卡。",
     "kpayTestCreate": "建立 KPay 測試交易",

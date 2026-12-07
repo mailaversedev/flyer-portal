@@ -8,6 +8,8 @@ import { isSuperAdmin } from "../../utils/AuthUtil";
 import { PlatformAdminFlyersTable } from "../../components/PlatformAdmin/PlatformAdminFlyersTable";
 import { PlatformAdminSummary } from "../../components/PlatformAdmin/PlatformAdminSummary";
 import { usePlatformAdminData } from "../../components/PlatformAdmin";
+import useAdminSearch from "../../components/PlatformAdmin/useAdminSearch";
+import AdminSearchState from "../../components/PlatformAdmin/AdminSearchState";
 import KpayUatTest from "./KpayUatTest";
 import "../../components/Dashboard/CampaignTable.css";
 import "./PlatformAdmin.css";
@@ -26,6 +28,7 @@ const PlatformAdmin = () => {
   const [updatingFlyerId, setUpdatingFlyerId] = useState("");
   const [deletingFlyerId, setDeletingFlyerId] = useState("");
   const [statusFeedback, setStatusFeedback] = useState(null);
+  const search = useAdminSearch("flyers");
 
   if (!isSuperAdmin()) {
     return <Navigate to="/dashboard" replace />;
@@ -49,6 +52,9 @@ const PlatformAdmin = () => {
             : flyer,
         ),
       );
+      search.setData((prev) => prev.map((flyer) =>
+        flyer.id === flyerId ? { ...flyer, status: response.data?.status || status } : flyer,
+      ));
       setStatusFeedback({
         type: "success",
         message: t("adminPage.flyerStatusUpdateSuccess"),
@@ -78,6 +84,7 @@ const PlatformAdmin = () => {
       await ApiService.deleteAdminFlyer(flyer.id);
 
       setFlyers((prev) => prev.filter((entry) => entry.id !== flyer.id));
+      search.setData((prev) => prev.filter((entry) => entry.id !== flyer.id));
       setCollectionTotals((prev) => ({
         ...prev,
         flyers: Math.max(0, prev.flyers - 1),
@@ -125,7 +132,22 @@ const PlatformAdmin = () => {
 
       <div className="campaign-table">
         <div className="table-container">
-          {loading ? (
+          {search.active ? (
+            <>
+              {!search.loading && !search.error && search.data.length > 0 && (
+                <PlatformAdminFlyersTable
+                  flyers={search.data}
+                  t={t}
+                  onOpenFlyer={(route) => navigate(route, { state: { fromPlatformAdmin: true } })}
+                  onUpdateFlyerStatus={handleUpdateFlyerStatus}
+                  onDeleteFlyer={handleDeleteFlyer}
+                  deletingFlyerId={deletingFlyerId}
+                  updatingFlyerId={updatingFlyerId}
+                />
+              )}
+              <AdminSearchState search={search} />
+            </>
+          ) : loading ? (
             <div className="table-loading">{t("adminPage.loading")}</div>
           ) : error ? (
             <div className="table-loading">{error}</div>

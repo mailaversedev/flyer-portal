@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import ApiService from "../../services/ApiService";
 import { isSuperAdmin } from "../../utils/AuthUtil";
 import { PlatformAdminUsersTable } from "../../components/PlatformAdmin/PlatformAdminUsersTable";
+import useAdminSearch from "../../components/PlatformAdmin/useAdminSearch";
+import AdminSearchState from "../../components/PlatformAdmin/AdminSearchState";
 import "../../components/Dashboard/CampaignTable.css";
 import "./PlatformAdmin.css";
 
@@ -18,6 +20,7 @@ const PlatformAdminUsersPage = () => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const loadMoreRef = useRef(null);
+  const search = useAdminSearch("users");
 
   const loadAudienceEntries = useCallback(
     async ({ token = "", replace = false } = {}) => {
@@ -53,7 +56,7 @@ const PlatformAdminUsersPage = () => {
   }, [loadAudienceEntries]);
 
   useEffect(() => {
-    if (!nextToken || loading || loadingMore || error) {
+    if (search.active || !nextToken || loading || loadingMore || error) {
       return undefined;
     }
 
@@ -79,7 +82,7 @@ const PlatformAdminUsersPage = () => {
     return () => {
       observer.disconnect();
     };
-  }, [error, loadAudienceEntries, loading, loadingMore, nextToken]);
+  }, [error, loadAudienceEntries, loading, loadingMore, nextToken, search.active]);
 
   if (!isSuperAdmin()) {
     return <Navigate to="/dashboard" replace />;
@@ -87,7 +90,16 @@ const PlatformAdminUsersPage = () => {
 
   return (
     <div className="platform-admin-page">
-      {loading || error ? (
+      {search.active ? (
+        <section className="campaign-table">
+          <div className="table-container">
+            {!search.loading && !search.error && search.data.length > 0 && (
+              <PlatformAdminUsersTable users={search.data} t={t} />
+            )}
+            <AdminSearchState search={search} />
+          </div>
+        </section>
+      ) : loading || error ? (
         <div className="campaign-table">
           <div className="table-container">
             {loading ? (

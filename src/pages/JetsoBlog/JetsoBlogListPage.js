@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { isSuperAdmin } from "../../utils/AuthUtil";
 import ApiService from "../../services/ApiService";
 import PageHeader from "../../components/PageHeader/PageHeader";
+import useAdminSearch from "../../components/PlatformAdmin/useAdminSearch";
+import AdminSearchState from "../../components/PlatformAdmin/AdminSearchState";
 import { getJetsoPostUrl } from "./blogUtils";
 import "../../components/Dashboard/CampaignTable.css";
 import "./JetsoBlog.css";
@@ -14,6 +16,8 @@ const JetsoBlogListPage = () => {
   const [nextCursor, setNextCursor] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const search = useAdminSearch("jetso-blog");
+  const visiblePosts = search.active ? search.data : posts;
 
   const loadPosts = useCallback(async (after = null, append = false) => {
     setLoading(true);
@@ -53,11 +57,13 @@ const JetsoBlogListPage = () => {
         }
       />
 
-      {error && <div className="jetso-blog-message error" role="alert">{error}</div>}
+      {!search.active && error && <div className="jetso-blog-message error" role="alert">{error}</div>}
       <section className="campaign-table" aria-label={t("jetsoBlog.posts")}>
-        {loading && posts.length === 0 ? (
+        {search.active && (search.loading || search.error || visiblePosts.length === 0) ? (
+          <AdminSearchState search={search} />
+        ) : !search.active && loading && posts.length === 0 ? (
           <p className="jetso-blog-empty">{t("jetsoBlog.loading")}</p>
-        ) : posts.length === 0 ? (
+        ) : visiblePosts.length === 0 ? (
           <div className="jetso-blog-empty">
             <h3>{t("jetsoBlog.noPosts")}</h3>
             <p>{t("jetsoBlog.noPostsDescription")}</p>
@@ -75,7 +81,7 @@ const JetsoBlogListPage = () => {
                 </tr>
               </thead>
               <tbody>
-                {posts.map((post) => (
+                {visiblePosts.map((post) => (
                   <tr key={post.id}>
                     <td>
                       <div className="jetso-blog-list-title">{post.draft?.header || t("jetsoBlog.untitled")}</div>
@@ -94,8 +100,9 @@ const JetsoBlogListPage = () => {
             </table>
           </div>
         )}
-        {loading && posts.length > 0 && <p className="jetso-blog-loading-more">{t("jetsoBlog.loading")}</p>}
-        {!loading && nextCursor && (
+        {search.active && !search.loading && !search.error && visiblePosts.length > 0 && <AdminSearchState search={search} />}
+        {!search.active && loading && posts.length > 0 && <p className="jetso-blog-loading-more">{t("jetsoBlog.loading")}</p>}
+        {!search.active && !loading && nextCursor && (
           <div className="jetso-blog-load-more">
             <button type="button" className="jetso-blog-secondary-button" onClick={() => loadPosts(nextCursor, true)}>
               {t("jetsoBlog.loadMore")}

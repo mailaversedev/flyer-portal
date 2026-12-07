@@ -177,4 +177,6 @@ module.exports = {
   decodeNextToken,
   commitDeleteRefsInChunks,
   fetchAudienceSegment,
+  serializeAdminUser,
+  serializeCrmContact,
 };

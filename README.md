@@ -67,6 +67,35 @@ cutover and account for writes made since the migration snapshot. Migration
 does not automatically copy indexes or database settings. Until deployment,
 the existing production processes continue using their current database.
 
+### Copy index definitions from `(default)`
+
+Create `mailaverse-enterprise` first. From this directory, use Application
+Default Credentials (for example, `gcloud auth application-default login`)
+with permission to read database metadata and index configurations in both
+databases, and to manage indexes in the destination when applying changes.
+
+```bash
+# Preview only.
+node scripts/cloneFirestoreIndexes.js --project=flyer-genie
+
+# Submit index changes to mailaverse-enterprise.
+node scripts/cloneFirestoreIndexes.js --project=flyer-genie --apply
+```
+
+The script copies explicit composite and single-field indexes, skips matching
+definitions, and leaves destination-only indexes alone. Standard indexes use
+`DENSE` density in Enterprise because `SPARSE_ALL` isn't supported there;
+review queries involving missing fields before cutover, since index behavior
+can differ. Empty Standard single-field exemptions are skipped because
+Enterprise does not support field index overrides and has no automatic field
+indexes to exempt. Automatically inherited Standard indexes, documents, and
+TTL policies are not copied. Firestore API errors are reported per index.
+
+Index builds are asynchronous. Check the Firestore console or rerun the
+preview to verify readiness before cutover; `submitted` does not mean `ready`.
+When Node must use the environment's HTTPS proxy, add `--use-env-proxy` after
+`node` to either command.
+
 ## Dashboard campaign search
 
 The dashboard header searches the current merchant's campaign titles in
@@ -103,6 +132,41 @@ campaign coupon engagement; the existing engagement endpoint scans matching
 company claims, so search frequency and claim history affect read costs.
 The SDK upgrade to Firebase Admin 14 requires Node.js 22 or newer; this project
 declares Node.js 24.
+
+## Super-admin page search
+
+The header searches only the current list: Flyers, Users, Companies, Credit
+Requests, or Jetso Blog. The Users list searches `users` followed by
+`crm_contacts`; each other page searches one collection. Results are ordered
+by document ID and paginated, rather than limited to the currently loaded rows.
+Summary cards are unaffected. Only authenticated super-admins may call the
+search endpoint. Search uses tokenized Firestore text matching, not substring,
+prefix, exact-email, or cross-collection lookup. Missing indexed fields are
+not searchable; verify representative English and Chinese data after indexing.
+Stored identifiers such as `bank_transfer` must be entered as indexed;
+`bank transfer` is not equivalent.
+
+Before deploying, ensure each of these collection-scoped text indexes exists
+in `mailaverse-enterprise` and is ready. Index each listed field as `TOKENIZED`
+and `MATCH_GLOBALLY` in **one** index per collection, with `SPARSE_ANY` density
+and automatic language detection:
+
+| Collection | Fields |
+| --- | --- |
+| `flyers` | `header` (shared with merchant dashboard; do not add more fields) |
+| `users` | `username`, `displayName`, `email` |
+| `crm_contacts` | `name`, `email` |
+| `companies` | `companyDisplayName`, `name`, `nature`, `contact` |
+| `creditRequests` | `username`, `companyDisplayName`, `companyName`, `paymentMethod` |
+| `jetsoPosts` | `draft.header` |
+
+Firestore chooses one eligible text index for a query. Avoid competing text
+indexes with different global fields in these collections, since they can
+change which data matches. The flyer index must remain title-only to preserve
+merchant search behavior. Creating indexes incurs charges and can take time;
+the application reports an error while a required index is unavailable.
+Company result enrichment currently reads active company wallets, as does the
+existing company list, so it can add read costs.
 
 ## Mobile flyer ordering and backfill
 

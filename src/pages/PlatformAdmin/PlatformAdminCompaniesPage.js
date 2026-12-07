@@ -6,6 +6,8 @@ import ApiService from "../../services/ApiService";
 import { isSuperAdmin } from "../../utils/AuthUtil";
 import { PlatformAdminCompaniesTable } from "../../components/PlatformAdmin/PlatformAdminCompaniesTable";
 import { usePlatformAdminData } from "../../components/PlatformAdmin";
+import useAdminSearch from "../../components/PlatformAdmin/useAdminSearch";
+import AdminSearchState from "../../components/PlatformAdmin/AdminSearchState";
 import "../../components/Dashboard/CampaignTable.css";
 import "./PlatformAdmin.css";
 
@@ -21,6 +23,7 @@ const PlatformAdminCompaniesPage = () => {
     note: "",
   });
   const [manageFormError, setManageFormError] = useState("");
+  const search = useAdminSearch("companies");
 
   useEffect(() => {
     if (!grantFeedback) {
@@ -138,6 +141,13 @@ const PlatformAdminCompaniesPage = () => {
             : company,
         ),
       );
+      search.setData((prev) => prev.map((company) =>
+        company.id === selectedCompany.id
+          ? { ...company, walletBalance: response.data.newBalance,
+            walletCreditBalanceHkd: response.data.newCreditBalanceHkd,
+            walletUpdatedAt: new Date().toISOString() }
+          : company,
+      ));
       setGrantFeedback({
         type: "success",
         message: t("adminPage.grantSuccess"),
@@ -167,7 +177,19 @@ const PlatformAdminCompaniesPage = () => {
 
       <div className="campaign-table">
         <div className="table-container">
-          {loading ? (
+          {search.active ? (
+            <>
+              {!search.loading && !search.error && search.data.length > 0 && (
+                <PlatformAdminCompaniesTable
+                  companies={search.data}
+                  managingCompanyId={managingCompanyId}
+                  onManageCompany={handleOpenManageModal}
+                  t={t}
+                />
+              )}
+              <AdminSearchState search={search} />
+            </>
+          ) : loading ? (
             <div className="table-loading">{t("adminPage.loading")}</div>
           ) : error ? (
             <div className="table-loading">{error}</div>

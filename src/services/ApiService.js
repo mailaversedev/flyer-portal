@@ -374,6 +374,12 @@ class ApiService {
     return this.makeRequest(`/api/admin/users?${params.toString()}`);
   }
 
+  static async searchAdminPage(page, query, cursor = null) {
+    const params = new URLSearchParams({ q: query });
+    if (cursor) params.set("cursor", cursor);
+    return this.makeRequest(`/api/admin/search/${encodeURIComponent(page)}?${params}`);
+  }
+
   static async getAdminCollectionTotals() {
     return this.makeRequest("/api/admin/summary");
   }

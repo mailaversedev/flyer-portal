@@ -3,6 +3,8 @@ import { Navigate } from "react-router";
 import { toast } from "react-toastify";
 import ApiService from "../../services/ApiService";
 import { isSuperAdmin } from "../../utils/AuthUtil";
+import useAdminSearch from "../../components/PlatformAdmin/useAdminSearch";
+import AdminSearchState from "../../components/PlatformAdmin/AdminSearchState";
 import "../../components/Dashboard/CampaignTable.css";
 import "./PlatformAdmin.css"; 
 
@@ -11,6 +13,7 @@ const PlatformAdminCreditRequestsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [grantingId, setGrantingId] = useState(null);
+  const search = useAdminSearch("credit-requests");
 
   const fetchRequests = useCallback(async () => {
     try {
@@ -44,7 +47,8 @@ const PlatformAdminCreditRequestsPage = () => {
       const res = await ApiService.grantCreditRequest(id);
       if (res.success) {
         toast.success("Credit granted successfully");
-        fetchRequests(); 
+        fetchRequests();
+        if (search.active) search.retry();
       } else {
         throw new Error(res.message || "Failed to grant credit");
       }
@@ -64,11 +68,13 @@ const PlatformAdminCreditRequestsPage = () => {
     <div className="platform-admin-page">
       <div className="campaign-table">
         <div className="table-container">
-          {loading ? (
+          {search.active && (search.loading || search.error || search.data.length === 0) ? (
+            <AdminSearchState search={search} />
+          ) : !search.active && loading ? (
             <div className="table-loading">Loading credit requests...</div>
-          ) : error ? (
+          ) : !search.active && error ? (
             <div className="table-loading">{error}</div>
-          ) : requests.length === 0 ? (
+          ) : !search.active && requests.length === 0 ? (
             <div className="table-loading">No credit requests found.</div>
           ) : (
             <table className="campaigns-table">
@@ -85,7 +91,7 @@ const PlatformAdminCreditRequestsPage = () => {
                 </tr>
               </thead>
               <tbody>
-                {requests.map((req) => (
+                {(search.active ? search.data : requests).map((req) => (
                   <tr key={req.id}>
                     <td>{req.username}</td>
                     <td>{req.companyDisplayName || req.companyName || "-"}</td>
@@ -122,6 +128,9 @@ const PlatformAdminCreditRequestsPage = () => {
                 ))}
               </tbody>
             </table>
+          )}
+          {search.active && !search.loading && !search.error && search.data.length > 0 && (
+            <AdminSearchState search={search} />
           )}
         </div>
       </div>

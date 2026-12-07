@@ -111,6 +111,16 @@ const Header = () => {
   const avatarSrc = isSuperAdmin()
     ? `${process.env.PUBLIC_URL}/favicon.ico`
     : company?.icon || null;
+  const adminSearchKeys = {
+    "/platform-admin": "searchFlyers",
+    "/platform-admin/users": "searchUsers",
+    "/platform-admin/companies": "searchCompanies",
+    "/platform-admin/credit-requests": "searchCreditRequests",
+    "/jetso-blog": "searchBlog",
+  };
+  const searchLabel = isSuperAdmin()
+    ? adminSearchKeys[location.pathname] && t(`adminPage.${adminSearchKeys[location.pathname]}`)
+    : (location.pathname === "/" || location.pathname === "/dashboard") && t("dashboard.searchCampaigns");
 
   const handleLocaleChange = async (event) => {
     const locale = event.target.value;
@@ -137,13 +147,13 @@ const Header = () => {
         <h1 className="page-title">{getPageTitle()}</h1>
       </div>
       <div className="header-center">
-        {(location.pathname === "/" || location.pathname === "/dashboard") && !isSuperAdmin() && (
+        {searchLabel && (
         <div className="search-container">
           <Search className="search-icon" size={20} />
           <input
             type="text"
-            placeholder={t("dashboard.searchCampaigns")}
-            aria-label={t("dashboard.searchCampaigns")}
+            placeholder={searchLabel}
+            aria-label={searchLabel}
             className="search-input"
             maxLength={100}
             value={query}

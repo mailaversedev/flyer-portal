@@ -342,6 +342,14 @@
     "comingSoon": "Coming Soon"
   },
   "adminPage": {
+    "searchFlyers": "Search flyer titles",
+    "searchUsers": "Search user names and emails",
+    "searchCompanies": "Search company details",
+    "searchCreditRequests": "Search credit request details",
+    "searchBlog": "Search blog titles",
+    "searchError": "Search failed.",
+    "searchRetry": "Retry",
+    "searchEmpty": "No matching records.",
     "kpayTestTitle": "KPay credit card UAT",
     "kpayTestDescription": "Create a HK$5.00 KPay UAT checkout. Test payments never credit a company wallet. Use KPay test cards only.",
     "kpayTestCreate": "Create KPay test transaction",
