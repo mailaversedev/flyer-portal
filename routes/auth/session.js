@@ -64,6 +64,7 @@ const createRefreshSession = async ({
       createdAt: createTimestamp(),
       lastUsedAt: createTimestamp(),
       expiresAt: expiresAt.toISOString(),
+      deleteAt: expiresAt,
       absoluteExpiresAt: absoluteExpiresAt.toISOString(),
       revokedAt: null,
       ...metadata,
@@ -129,6 +130,7 @@ const rotateRefreshSession = async ({
     refreshTokenHash: hashRefreshToken(nextRefreshToken),
     lastUsedAt: createTimestamp(),
     expiresAt: nextExpiresAt.toISOString(),
+    deleteAt: nextExpiresAt,
   });
 
   return {

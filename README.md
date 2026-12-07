@@ -96,6 +96,49 @@ preview to verify readiness before cutover; `submitted` does not mean `ready`.
 When Node must use the environment's HTTPS proxy, add `--use-env-proxy` after
 `node` to either command.
 
+### Auth session retention
+
+Refresh sessions are rejected immediately on expiry or revocation; cleanup is
+separate. New and refreshed `authSessions` documents have a Firestore timestamp
+`deleteAt` equal to their rolling `expiresAt`, capped by their absolute expiry.
+Logout, password reset, device-limit and token-reuse revocations retain their
+records until that expiry. Biometric sessions are separate and are not revoked
+by ordinary app logout. Access JWTs remain valid until their own expiry.
+
+Complete these steps for each project and database:
+
+1. Deploy the updated API to **all** instances before backfilling or enabling
+   TTL. Older instances can refresh a session without updating `deleteAt`,
+   causing TTL to delete an otherwise active session.
+2. With Application Default Credentials and access to the named database,
+   preview and then apply the backfill:
+
+   ```bash
+   node scripts/backfillAuthSessionTtl.js --project=flyer-genie
+   node scripts/backfillAuthSessionTtl.js --project=flyer-genie --apply
+   ```
+
+   The script re-reads each document transactionally, does not overwrite an
+   existing timestamp, and reports missing, malformed, or mismatched expiry
+   fields. Review and resolve any invalid records; rerun until none are
+   reported. Deletion of expired records begins once the policy is active, so
+   review the dry run before applying.
+3. Configure and verify a Firestore TTL policy for collection group
+   `authSessions`, timestamp field `deleteAt`, in `mailaverse-enterprise`.
+   For example, with the appropriate Google Cloud permissions:
+
+   ```bash
+   gcloud firestore fields ttls update deleteAt --collection-group=authSessions \
+     --database=mailaverse-enterprise --project=flyer-genie --enable-ttl
+   gcloud firestore fields ttls list --collection-group=authSessions \
+     --database=mailaverse-enterprise --project=flyer-genie
+   ```
+
+TTL configuration is not deployed by this repository or copied by the index
+clone script. Firestore TTL deletion is asynchronous (typically within 24
+hours of expiry), incurs delete charges, and must not replace the application's
+expiry checks. See [Firestore TTL documentation](https://cloud.google.com/firestore/native/docs/ttl).
+
 ## Dashboard campaign search
 
 The dashboard header searches the current merchant's campaign titles in
