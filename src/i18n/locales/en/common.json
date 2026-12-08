@@ -301,6 +301,7 @@
     "retryCreation": "Check the existing checkout",
     "draftMissing": "We could not restore your flyer draft. Your payment may still be processing. Check its status below or contact support with the payment reference.",
     "draftSaveError": "Your flyer draft could not be saved in this browser. Check your browser storage and try again.",
+    "draftImageUnavailable": "A flyer image is unavailable and could not be recovered. Please reselect it or contact support before trying again.",
     "draftCleanupError": "Your flyer was created, but its local draft could not be removed.",
     "resume": "Resume payment",
     "unresolved": "A payment is still being verified. Reopen it to check its status; do not pay again.",

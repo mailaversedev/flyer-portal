@@ -4,9 +4,22 @@ import { readTopUpAttempt } from "./KpayTopUpAttempt";
 export const TOP_UP_PURPOSE = "wallet_topup";
 const STORE = "drafts";
 const pendingKey = (path) => `flyerTopUp:${path}`;
+// History state can outlive the document that created its object URLs.
+const creationDocumentId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const restoredBlobs = new Map();
+export const DRAFT_IMAGE_UNAVAILABLE = "DRAFT_IMAGE_UNAVAILABLE";
 const database = () => openDB("flyer-top-ups", 1, {
   upgrade: (db) => db.createObjectStore(STORE),
 });
+
+export function markNewFlyerCreation(state) {
+  return { ...state, creationDocumentId };
+}
+
+export function isNewFlyerCreation(state) {
+  return state?.creationDocumentId === creationDocumentId &&
+    Boolean(state.startNewCreation || state.isDirectUpload || state.uploadedFile);
+}
 
 // IndexedDB preserves File objects, but object URLs belong to the old document.
 function mapUrls(value, visit) {
@@ -18,13 +31,40 @@ function mapUrls(value, visit) {
   return value;
 }
 
-export async function prepareFlyerTopUp(draft) {
+async function readSavedBlobs(path, draftId) {
+  const db = await database();
+  try {
+    const record = await db.get(STORE, draftId);
+    return record?.path === path && Array.isArray(record.blobs) ? new Map(record.blobs) : new Map();
+  } finally {
+    db.close();
+  }
+}
+
+export async function prepareFlyerTopUp(draft, { path, draftId } = {}) {
   const urls = new Set();
   mapUrls(draft, (url) => urls.add(url));
+  let savedBlobs;
   const blobs = await Promise.all([...urls].map(async (url) => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error("Unable to preserve flyer image");
-    return [url, await response.blob()];
+    const restored = restoredBlobs.get(url);
+    if (restored) return [url, restored];
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Unable to read flyer image");
+      return [url, await response.blob()];
+    } catch (error) {
+      if (path && draftId) {
+        savedBlobs ||= readSavedBlobs(path, draftId);
+        const saved = (await savedBlobs).get(url);
+        if (saved instanceof Blob) {
+          console.warn("Flyer image URL is unavailable; using the saved image.", error);
+          return [url, saved];
+        }
+      }
+      const imageError = new Error("Flyer image could not be recovered", { cause: error });
+      imageError.code = DRAFT_IMAGE_UNAVAILABLE;
+      throw imageError;
+    }
   }));
   return { draft, blobs };
 }
@@ -44,7 +84,7 @@ export async function writeFlyerTopUp(path, draftId, prepared) {
 }
 
 export async function saveFlyerTopUp(path, draftId, draft) {
-  await writeFlyerTopUp(path, draftId, await prepareFlyerTopUp(draft));
+  await writeFlyerTopUp(path, draftId, await prepareFlyerTopUp(draft, { path, draftId }));
 }
 
 export function getTopUpReturnId(search) {
@@ -70,17 +110,25 @@ export async function readFlyerTopUp(path, id) {
     const record = await db.get(STORE, id);
     if (record?.path !== path) throw new Error("Flyer draft not found");
     const urls = new Map();
+    const release = () => urls.forEach((url) => {
+      restoredBlobs.delete(url);
+      URL.revokeObjectURL(url);
+    });
     try {
-      record.blobs.forEach(([url, blob]) => urls.set(url, URL.createObjectURL(blob)));
+      record.blobs.forEach(([url, blob]) => {
+        const restoredUrl = URL.createObjectURL(blob);
+        urls.set(url, restoredUrl);
+        restoredBlobs.set(restoredUrl, blob);
+      });
       return {
         draft: mapUrls(record.draft, (url) => {
           if (!urls.has(url)) throw new Error("Flyer image not found");
           return urls.get(url);
         }),
-        release: () => urls.forEach((url) => URL.revokeObjectURL(url)),
+        release,
       };
     } catch (error) {
-      urls.forEach((url) => URL.revokeObjectURL(url));
+      release();
       throw error;
     }
   } finally {

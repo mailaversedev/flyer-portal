@@ -304,6 +304,7 @@
     "retryCreation": "檢查現有付款訂單",
     "draftMissing": "無法還原傳單草稿。付款可能仍在處理中，請檢查以下狀態或以付款參考編號聯絡客服。",
     "draftSaveError": "無法在此瀏覽器儲存傳單草稿，請檢查瀏覽器儲存空間後重試。",
+    "draftImageUnavailable": "傳單圖片無法使用或還原，請重新選取圖片或聯絡客服，然後再試。",
     "draftCleanupError": "傳單已建立，但未能移除本機草稿。",
     "resume": "繼續查看付款",
     "unresolved": "付款仍在核實中，請重新開啟以檢查狀態，勿重複付款。",

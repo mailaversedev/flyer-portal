@@ -5,7 +5,7 @@ import ApiService from "../../services/ApiService";
 import { createKpayCheckout } from "../../services/KpayCheckout";
 import useKpayPayment from "../../hooks/useKpayPayment";
 import KpayPaymentStatus from "../../components/Payment/KpayPaymentStatus";
-import { getSavedFlyerDraftId, getTopUpReturnId, saveFlyerTopUp, TOP_UP_PURPOSE } from "../../utils/FlyerTopUpDraft";
+import { DRAFT_IMAGE_UNAVAILABLE, getSavedFlyerDraftId, getTopUpReturnId, saveFlyerTopUp, TOP_UP_PURPOSE } from "../../utils/FlyerTopUpDraft";
 import { clearTopUpAttempt, readTopUpAttempt, saveTopUpAttempt } from "../../utils/KpayTopUpAttempt";
 import "./CreditRequestModal.css";
 
@@ -59,7 +59,7 @@ const CreditRequestModal = ({ onClose, onSuccess, onPaid, onDraftSaved, draft, d
           onDraftSaved?.(draftId);
         } catch (error) {
           console.error("Could not save flyer before checkout:", error);
-          throw new Error(t("kpayPayment.draftSaveError"));
+          throw new Error(t(error.code === DRAFT_IMAGE_UNAVAILABLE ? "kpayPayment.draftImageUnavailable" : "kpayPayment.draftSaveError"));
         }
       }
       saveTopUpAttempt(current);

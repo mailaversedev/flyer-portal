@@ -2,6 +2,7 @@ import React, { useRef } from "react";
 import { Upload } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import { markNewFlyerCreation } from "../../utils/FlyerTopUpDraft";
 import "./FlyerDistributionCard.css";
 
 const FlyerDistributionCard = ({
@@ -21,8 +22,9 @@ const FlyerDistributionCard = ({
     const file = event.target.files[0];
     if (file && file.type.startsWith("image/")) {
       if (icon === "event" || icon === "qr") {
+        const state = { uploadedFile: file, isDirectUpload: true };
         navigate(primaryRoute, {
-          state: { uploadedFile: file, isDirectUpload: true },
+          state: icon === "qr" ? markNewFlyerCreation(state) : state,
         });
         return;
       }
@@ -31,12 +33,12 @@ const FlyerDistributionCard = ({
 
       // Navigate to budget page with the selected image
       navigate("/flyer/create/leaflet", {
-        state: {
+        state: markNewFlyerCreation({
           uploadedImage: imageUrl,
           fileName: file.name,
           fileSize: file.size,
           isDirectUpload: true,
-        },
+        }),
       });
     }
   };
@@ -44,7 +46,7 @@ const FlyerDistributionCard = ({
   const handleButtonClick = (buttonType) => {
     if (buttonType === "primary" && primaryRoute) {
       if (icon === "leaflet") {
-        navigate(primaryRoute, { state: { startNewCreation: true } });
+        navigate(primaryRoute, { state: markNewFlyerCreation({ startNewCreation: true }) });
       } else {
         navigate(primaryRoute);
       }

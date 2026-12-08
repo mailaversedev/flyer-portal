@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
-import { getFlyerTopUpId, getSavedFlyerDraftId, getTopUpReturnId, readFlyerTopUp } from "../../utils/FlyerTopUpDraft";
+import { getFlyerTopUpId, getSavedFlyerDraftId, getTopUpReturnId, isNewFlyerCreation, readFlyerTopUp } from "../../utils/FlyerTopUpDraft";
 import CreditRequestModal from "../../pages/Wallet/CreditRequestModal";
 import ApiService from "../../services/ApiService";
 
@@ -10,7 +10,7 @@ function RestoreDraft({ Page, location }) {
   const [id] = useState(() => getFlyerTopUpId(location));
   const [returnId] = useState(() => getTopUpReturnId(location.search));
   const [draftId] = useState(() => {
-    if (!returnId && (location.state?.startNewCreation || location.state?.isDirectUpload || location.state?.uploadedFile)) return null;
+    if (!returnId && isNewFlyerCreation(location.state)) return null;
     return getSavedFlyerDraftId(location.pathname);
   });
   const [restored, setRestored] = useState(null);

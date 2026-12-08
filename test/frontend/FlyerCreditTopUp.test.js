@@ -2,13 +2,14 @@ import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { openDB } from "idb";
+import { toast } from "react-toastify";
 import FlyerTopUpReturn from "../../src/components/Flyer/FlyerTopUpReturn";
 import LeafletCreation from "../../src/pages/Flyer/FlyerCreation/Leaflet";
 import QueryCreation from "../../src/pages/Flyer/FlyerCreation/Query";
 import QRGeneration from "../../src/pages/Flyer/FlyerCreation/QRGeneration";
 import WalletPage from "../../src/pages/Wallet/WalletPage";
 import ApiService from "../../src/services/ApiService";
-import { getFlyerTopUpId, readFlyerTopUp, saveFlyerTopUp } from "../../src/utils/FlyerTopUpDraft";
+import { DRAFT_IMAGE_UNAVAILABLE, getFlyerTopUpId, markNewFlyerCreation, prepareFlyerTopUp, readFlyerTopUp, saveFlyerTopUp } from "../../src/utils/FlyerTopUpDraft";
 import { saveTopUpAttempt } from "../../src/utils/KpayTopUpAttempt";
 
 const mockT = (key) => key;
@@ -51,6 +52,66 @@ test("revokes restored image URLs if the saved draft is incomplete", async () =>
   await db.put("drafts", { path, draft: { image: "blob:missing" }, blobs: [["blob:other", new Blob()]] }, "broken");
   await expect(readFlyerTopUp(path, "broken")).rejects.toThrow("Flyer image not found");
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:restored");
+});
+
+test("reuses restored image bytes even before their new URL has been saved", async () => {
+  const originalFetch = global.fetch;
+  const blob = new Blob(["flyer"], { type: "image/png" });
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, blob: async () => blob });
+  URL.createObjectURL = jest.fn(() => "blob:restored-image");
+  URL.revokeObjectURL = jest.fn();
+  try {
+    await saveFlyerTopUp(path, "saved-draft", { image: "blob:old-image" });
+    const restored = await readFlyerTopUp(path, "saved-draft");
+    global.fetch.mockRejectedValue(new TypeError("Image URL expired"));
+    await saveFlyerTopUp(path, "saved-draft", restored.draft);
+    const db = await openDB.mock.results[0].value;
+    expect((await db.get("drafts", "saved-draft")).blobs).toEqual([["blob:restored-image", blob]]);
+    restored.release();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:restored-image");
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("does not substitute a different saved image when an image is unavailable", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["saved"]) });
+  try {
+    await saveFlyerTopUp(path, "saved-draft", { image: "blob:saved" });
+    global.fetch.mockRejectedValue(new TypeError("Image URL expired"));
+    await expect(prepareFlyerTopUp({ image: "blob:missing" }, { path, draftId: "saved-draft" }))
+      .rejects.toMatchObject({ code: DRAFT_IMAGE_UNAVAILABLE });
+    const db = await openDB.mock.results[0].value;
+    expect((await db.get("drafts", "saved-draft")).draft.image).toBe("blob:saved");
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("reports an unrecoverable image and does not create a checkout", async () => {
+  const originalFetch = global.fetch;
+  const showError = jest.spyOn(toast, "error").mockImplementation(() => {});
+  const logError = jest.spyOn(console, "error").mockImplementation(() => {});
+  global.fetch = jest.fn().mockRejectedValue(new TypeError("Image URL expired"));
+  try {
+    renderFlyer({
+      pathname: path,
+      state: markNewFlyerCreation({ isDirectUpload: true, uploadedImage: "blob:missing" }),
+    });
+    await screen.findByText("blob:missing");
+    fireEvent.click(screen.getByRole("button", { name: "targetBudget.topUp" }));
+    fireEvent.change(screen.getByLabelText("Payment Method"), { target: { value: "credit_card" } });
+    fireEvent.change(screen.getByLabelText("Request Amount (HKD)"), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "walletPage.payWithKpay" }));
+    await waitFor(() => expect(showError).toHaveBeenCalledWith("kpayPayment.draftImageUnavailable"));
+    expect(ApiService.createKpayOrder).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("kpayTopUpAttemptV1")).toBeNull();
+  } finally {
+    global.fetch = originalFetch;
+    showError.mockRestore();
+    logError.mockRestore();
+  }
 });
 
 test("top-up restores a direct-upload flyer at its budget step before checking the refreshed balance", async () => {
@@ -201,6 +262,162 @@ test("a lost checkout response keeps the draft and retries the same attempt afte
   } finally {
     global.fetch = originalFetch;
   }
+});
+
+test("restores a direct-upload draft after returning to an old browser history entry", async () => {
+  const originalFetch = global.fetch;
+  const blob = new Blob(["flyer"], { type: "image/png" });
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, blob: async () => blob });
+  URL.createObjectURL = jest.fn(() => "blob:restored");
+  URL.revokeObjectURL = jest.fn();
+  try {
+    await saveFlyerTopUp(path, "saved-draft", {
+      leafletData: { coverPhoto: "blob:old-document", header: "Preserved flyer", targetBudget: { budget: 700 } },
+      currentStep: 2, generatedHistory: [], isDirectUpload: true,
+    });
+    global.fetch.mockClear();
+    global.fetch.mockImplementation(async (url) => {
+      if (url === "blob:old-document") throw new TypeError("NetworkError when attempting to fetch resource");
+      if (url === "blob:restored") return { ok: true, blob: async () => blob };
+      throw new Error(`Unexpected fetch ${url}`);
+    });
+    window.history.replaceState({}, "", `${path}?language=zh_HK`);
+    ApiService.createKpayOrder.mockResolvedValue({
+      success: true, data: { paymentId: "order-2", status: "PENDING", checkoutUrl: "#checkout-2" },
+    });
+    renderFlyer({
+      pathname: path, search: "?language=zh_HK",
+      state: { isDirectUpload: true, uploadedImage: "blob:old-document" },
+    });
+    expect(await screen.findByDisplayValue("Preserved flyer")).toBeInTheDocument();
+    expect(screen.getByText("blob:restored")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "targetBudget.topUp" }));
+    fireEvent.change(screen.getByLabelText("Payment Method"), { target: { value: "credit_card" } });
+    fireEvent.change(screen.getByLabelText("Request Amount (HKD)"), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "walletPage.payWithKpay" }));
+    await waitFor(() => expect(ApiService.createKpayOrder).toHaveBeenCalledTimes(1));
+    expect(global.fetch).not.toHaveBeenCalledWith("blob:old-document");
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("resumes a cancelled payment after browser back and starts a new checkout with the recovered image", async () => {
+  const originalFetch = global.fetch;
+  const blob = new Blob(["flyer"], { type: "image/png" });
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, blob: async () => blob });
+  URL.createObjectURL = jest.fn(() => "blob:restored");
+  URL.revokeObjectURL = jest.fn();
+  try {
+    await saveFlyerTopUp(path, "saved-draft", {
+      leafletData: { coverPhoto: "blob:old-document", header: "Preserved flyer", targetBudget: { budget: 700 } },
+      currentStep: 2, generatedHistory: [], isDirectUpload: true,
+    });
+    saveTopUpAttempt({
+      key: "cancelled-key", companyId: "company-1", path, amount: 50,
+      paymentId: "order-1", checkoutStarted: true,
+    });
+    global.fetch.mockImplementation(async (url) => {
+      if (url === "blob:restored") return { ok: true, blob: async () => blob };
+      throw new TypeError("NetworkError when attempting to fetch resource");
+    });
+    window.history.replaceState({}, "", `${path}?language=zh_HK`);
+    ApiService.getKpayOrder.mockResolvedValue({
+      success: true, data: { purpose: "wallet_topup", status: "EXPIRED" },
+    });
+    ApiService.createKpayOrder.mockResolvedValue({
+      success: true, data: { paymentId: "order-2", status: "PENDING", checkoutUrl: "#checkout-2" },
+    });
+    renderFlyer({
+      pathname: path, search: "?language=zh_HK",
+      state: { isDirectUpload: true, uploadedImage: "blob:old-document", creationDocumentId: "previous-document" },
+    });
+    expect(await screen.findByDisplayValue("Preserved flyer")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "kpayPayment.resume" }));
+    await screen.findByText("kpayPayment.failed");
+    fireEvent.click(screen.getByRole("button", { name: "kpayPayment.dismiss" }));
+    fireEvent.change(screen.getByLabelText("Payment Method"), { target: { value: "credit_card" } });
+    fireEvent.change(screen.getByLabelText("Request Amount (HKD)"), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "walletPage.payWithKpay" }));
+    await waitFor(() => expect(ApiService.createKpayOrder).toHaveBeenCalledTimes(1));
+    expect(ApiService.createKpayOrder.mock.calls[0][0].idempotencyKey).not.toBe("cancelled-key");
+    expect(screen.getByText("blob:restored")).toBeInTheDocument();
+    expect(sessionStorage.getItem(`flyerTopUp:${path}`)).toBe("saved-draft");
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("starts another checkout if the current document's saved image URL has expired", async () => {
+  const originalFetch = global.fetch;
+  const blob = new Blob(["flyer"], { type: "image/png" });
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, blob: async () => blob });
+  try {
+    renderFlyer({
+      pathname: path,
+      state: markNewFlyerCreation({ isDirectUpload: true, uploadedImage: "blob:original" }),
+    });
+    await screen.findByText("blob:original");
+    fireEvent.change(screen.getByPlaceholderText("targetBudget.headerPlaceholder"), { target: { value: "Original flyer" } });
+    fireEvent.click(screen.getByRole("button", { name: "targetBudget.topUp" }));
+    fireEvent.change(screen.getByLabelText("Payment Method"), { target: { value: "credit_card" } });
+    fireEvent.change(screen.getByLabelText("Request Amount (HKD)"), { target: { value: "50" } });
+    ApiService.createKpayOrder
+      .mockResolvedValueOnce({ success: true, data: { paymentId: "order-1", status: "PENDING", checkoutUrl: "#checkout-1" } })
+      .mockResolvedValueOnce({ success: true, data: { paymentId: "order-2", status: "PENDING", checkoutUrl: "#checkout-2" } });
+    ApiService.getKpayOrder.mockResolvedValue({
+      success: true, data: { purpose: "wallet_topup", status: "EXPIRED" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "walletPage.payWithKpay" }));
+    await screen.findByText("kpayPayment.failed");
+    global.fetch.mockRejectedValue(new TypeError("NetworkError when attempting to fetch resource"));
+    fireEvent.click(screen.getByRole("button", { name: "kpayPayment.dismiss" }));
+    fireEvent.click(screen.getByRole("button", { name: "walletPage.payWithKpay" }));
+    await waitFor(() => expect(ApiService.createKpayOrder).toHaveBeenCalledTimes(2));
+    expect(ApiService.createKpayOrder.mock.calls[1][0].idempotencyKey)
+      .not.toBe(ApiService.createKpayOrder.mock.calls[0][0].idempotencyKey);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("a fresh upload in the current document does not restore an unrelated saved draft", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["saved"]) });
+  try {
+    await saveFlyerTopUp(path, "saved-draft", {
+      leafletData: { coverPhoto: "blob:old", header: "Existing draft" }, currentStep: 2, isDirectUpload: true,
+    });
+    renderFlyer({
+      pathname: path,
+      state: markNewFlyerCreation({ isDirectUpload: true, uploadedImage: "blob:fresh-upload" }),
+    });
+    expect(await screen.findByText("blob:fresh-upload")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("Existing draft")).not.toBeInTheDocument();
+    expect(sessionStorage.getItem(`flyerTopUp:${path}`)).toBe("saved-draft");
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test("restores a QR draft instead of an old uploaded-file history entry", async () => {
+  const route = "/flyer/create/qr";
+  const savedFile = new File(["saved"], "saved.png", { type: "image/png" });
+  const oldFile = new File(["old"], "old.png", { type: "image/png" });
+  await saveFlyerTopUp(route, "qr-draft", {
+    currentStep: 2,
+    qrData: { coverPhoto: "https://example.com/saved.png", targetBudget: { budget: 1200 } },
+    uploadedFile: savedFile,
+    history: [],
+    isFreeAttempt: false,
+  });
+  window.history.replaceState({}, "", route);
+  render(<MemoryRouter initialEntries={[{
+    pathname: route,
+    state: { isDirectUpload: true, uploadedFile: oldFile, creationDocumentId: "previous-document" },
+  }]}><FlyerTopUpReturn page={QRGeneration} /></MemoryRouter>);
+  expect(await screen.findByRole("slider")).toHaveValue("1200");
+  expect(screen.getByText("https://example.com/saved.png")).toBeInTheDocument();
 });
 
 test("a missing flyer draft reports the problem and still checks the returned payment", async () => {
