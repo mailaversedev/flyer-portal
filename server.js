@@ -58,7 +58,7 @@ app.use("/api", createAppCheckMonitor());
 // Public Routes
 app.use("/api/auth", authRoutes); // /api/auth/register, /api/auth/login
 app.use("/api/auth/staff", staffAuthRoutes); // /api/auth/staff/register, /api/auth/staff/login
-app.use("/api", flyerRoutes); // /api/flyer (protected), /api/flyers (public)
+app.use("/api", flyerRoutes); // Flyer reads are public; mutations require authentication.
 app.use("/api/internal", internalRoutes); // /api/internal
 app.use("/api", fileRoutes); // /api/file
 app.use("/api/lottery", lotteryRoutes); // /api/lottery

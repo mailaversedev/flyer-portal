@@ -7,7 +7,17 @@ module.exports = function createListingRouter(context) {
 
   const router = express.Router();
 
-  router.get("/flyer/:flyerId", authenticateToken, async (req, res) => {
+  const optionalAuthentication = (req, res, next) => {
+    if (req.headers.authorization === undefined) return next();
+    return authenticateToken(req, res, next);
+  };
+
+  const preventCaching = (req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    next();
+  };
+
+  router.get("/flyer/:flyerId", preventCaching, optionalAuthentication, async (req, res) => {
     try {
       const { flyerId } = req.params;
       const isSuperAdmin = req.user?.role === "super-admin";
@@ -29,23 +39,15 @@ module.exports = function createListingRouter(context) {
 
       const flyerData = flyerDoc.data() || {};
       const isCompanyOwner =
-        req.user?.companyId && flyerData.companyId === req.user.companyId;
-
-      if (
-        !isSuperAdmin &&
-        flyerData.companyId &&
-        flyerData.type !== "event" &&
-        flyerData.companyId !== req.user.companyId
-      ) {
-        return res.status(404).json({
-          success: false,
-          message: "Flyer not found",
-        });
-      }
+        req.user?.companyId &&
+        flyerData.companyId === req.user.companyId;
 
       if (!isSuperAdmin && !isCompanyOwner && flyerData.scheduledAt) {
         const scheduledTimeMs = new Date(flyerData.scheduledAt).getTime();
-        if (!Number.isNaN(scheduledTimeMs) && scheduledTimeMs > Date.now()) {
+        if (
+          Number.isNaN(scheduledTimeMs) ||
+          scheduledTimeMs > Date.now()
+        ) {
           return res.status(404).json({
             success: false,
             message: "Flyer not found",

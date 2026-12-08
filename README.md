@@ -257,6 +257,13 @@ Before deploying the mobile change:
 The mobile promotion screen currently requests the first 100 flyers; its lazy
 list/grid rendering is not network-level infinite scroll.
 
+`GET /api/flyer/:flyerId` provides public promotion details for mobile
+notifications and links without an access token. Public requests return 404
+for missing, future-scheduled or invalid-schedule flyers. Authenticated owners
+and super-admins retain access to their scheduled flyers. Requests with an
+invalid or expired access token return 401. Responses are not cacheable because
+visibility depends on authentication.
+
 ## Flyer district targeting
 
 The target district starts empty. For merchant-created leaflets, queries and QR
