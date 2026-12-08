@@ -296,7 +296,10 @@ const getManagedOrderResult = async (managedOutTradeNo) => {
   const result = await response.json();
   if (!response.ok || `${result.code}` !== "10000" || !result.data) {
     const error = new Error(result.message || "Unable to query KPay order");
-    error.code = "KPAY_GATEWAY_ERROR";
+    error.code = `${result.code}` !== "10000" && typeof result.message === "string" && result.message.trim() === "訂單不存在"
+      ? "KPAY_ORDER_NOT_FOUND" : "KPAY_GATEWAY_ERROR";
+    error.gatewayStatus = response.status;
+    error.gatewayCode = result.code;
     throw error;
   }
   return result.data;

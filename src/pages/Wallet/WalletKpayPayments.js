@@ -38,6 +38,7 @@ export function useWalletKpay({ refreshWallet }) {
   const [historyError, setHistoryError] = useState(false);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState(null);
+  const [balanceRefreshNeeded, setBalanceRefreshNeeded] = useState(false);
   const [amount, setAmount] = useState("");
   const busyRef = useRef(false);
   const mounted = useRef(false);
@@ -90,16 +91,22 @@ export function useWalletKpay({ refreshWallet }) {
     }
   };
 
-  const showResult = async (order) => {
-    if (order.status === "PAID") {
-      try {
-        if (!await withTimeout(refreshWallet)) throw new Error("Unable to refresh wallet");
-        if (mounted.current) setNotice({ key: "walletKpay.paid" });
-      } catch (error) {
-        console.error("KPay confirmed payment but wallet refresh failed:", error);
-        if (mounted.current) setNotice({ key: "kpayPayment.refresh_error", error: true });
+  const refreshConfirmedBalance = async () => {
+    try {
+      if (!await withTimeout(refreshWallet)) throw new Error("Unable to refresh wallet");
+      if (mounted.current) {
+        setBalanceRefreshNeeded(false);
+        setNotice({ key: "walletKpay.paid" });
       }
-    } else if (order.status === "PENDING") setNotice({ key: "walletKpay.pending" });
+    } catch (error) {
+      console.error("KPay confirmed payment but wallet refresh failed:", error);
+      if (mounted.current) setBalanceRefreshNeeded(true);
+    }
+  };
+
+  const showResult = async (order) => {
+    if (order.status === "PAID") await refreshConfirmedBalance();
+    else if (order.status === "PENDING") setNotice({ key: "walletKpay.pending" });
     else if (!FINAL.includes(order.status)) setNotice({ key: "walletKpay.unverified", error: true });
     else setNotice({ key: `walletKpay.status.${order.status}` });
   };
@@ -113,6 +120,17 @@ export function useWalletKpay({ refreshWallet }) {
     } catch (error) {
       if (resume && error.code === "KPAY_NOT_PAYABLE" && error.data?.paymentId === id && mounted.current) {
         updateOrder({ ...error.data, resumeUnavailable: true });
+      }
+      if (["KPAY_ORDER_NOT_FOUND", "KPAY_ATTEMPT_UNVERIFIED"].includes(error.code)) {
+        if (mounted.current) {
+          setOrders((previous) => previous.map((order) => order.paymentId === id
+            ? { ...order, resumeUnavailable: true } : order));
+          setNotice({
+            key: error.code === "KPAY_ORDER_NOT_FOUND" ? "walletKpay.orderNotFound" : "walletKpay.attemptUnverified",
+            error: true,
+          });
+        }
+        return;
       }
       throw error;
     }
@@ -220,12 +238,14 @@ export function useWalletKpay({ refreshWallet }) {
   return {
     t, orders, cursor, loading, historyError, busy, notice, amount, setAmount, uncertain,
     load, start, check, returnId: new URLSearchParams(location.search).get("kpayPaymentId"),
+    balanceRefreshNeeded, retryBalanceRefresh: () => perform("balance", refreshConfirmedBalance),
     blocked: (purpose) => orders.some((order) => order.purpose === purpose && !FINAL.includes(order.status)),
   };
 }
 
 export default function WalletKpayPayments({ payment }) {
-  const { t, orders, cursor, loading, historyError, busy, notice, amount, setAmount, uncertain, load, start, check, blocked, returnId } = payment;
+  const { t, orders, cursor, loading, historyError, busy, notice, amount, setAmount, uncertain, load, start, check, blocked, returnId,
+    balanceRefreshNeeded, retryBalanceRefresh } = payment;
   return (
     <section className="wallet-section wallet-kpay-section" aria-labelledby="wallet-kpay-heading">
       <div className="wallet-kpay-header">
@@ -242,6 +262,14 @@ export default function WalletKpayPayments({ payment }) {
         </button>
       </div>
       {notice && <p className={`wallet-kpay-notice${notice.error ? " is-error" : ""}`} role={notice.error ? "alert" : "status"}>{t(notice.key)}</p>}
+      {balanceRefreshNeeded && (
+        <div className="wallet-kpay-notice wallet-kpay-recovery is-error">
+          <span role="alert">{t("kpayPayment.refresh_error")}</span>
+          <button className="wallet-kpay-button wallet-kpay-button-secondary" type="button" disabled={Boolean(busy)} onClick={retryBalanceRefresh}>
+            {t("walletKpay.refreshBalance")}
+          </button>
+        </div>
+      )}
       {returnId && !orders.some((order) => order.paymentId === returnId) && (
         <div className="wallet-kpay-notice wallet-kpay-recovery">
           <span>{t("kpayPayment.reference")}: <code>{returnId}</code></span>
@@ -298,13 +326,13 @@ export default function WalletKpayPayments({ payment }) {
             </div>
             <div className="wallet-kpay-order-side">
               <strong className="wallet-kpay-order-amount">HK${Number(order.amount).toFixed(2)}</strong>
-              <div className="wallet-kpay-order-actions">
+              {!final && <div className="wallet-kpay-order-actions">
                 <button className="wallet-kpay-button wallet-kpay-button-secondary" type="button" disabled={Boolean(busy)} onClick={() => check(order.paymentId)}>
-                  {t(final && order.status === "PAID" ? "walletKpay.refreshBalance" : "walletKpay.check")}
+                  {t("walletKpay.check")}
                 </button>
                 {status === "PENDING" && !order.resumeUnavailable && <button className="wallet-kpay-button wallet-kpay-button-primary" type="button" disabled={Boolean(busy)}
                   onClick={() => check(order.paymentId, true)}>{t("walletKpay.resume")} <ArrowUpRight size={15} aria-hidden="true" /></button>}
-              </div>
+              </div>}
             </div>
           </li>;
         })}

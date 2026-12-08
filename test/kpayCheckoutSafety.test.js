@@ -150,7 +150,9 @@ test("reconciliation verifies paid orders and releases only confirmed unpaid ord
     managedOrderState: 3, paymentOrderList: [{ result: 1 }],
   };
   assert.equal((await reconcile({ userId: "other", companyId: "other" })).statusCode, 404);
-  assert.equal((await reconcile()).statusCode, 502);
+  const unverified = await reconcile();
+  assert.equal(unverified.statusCode, 409);
+  assert.equal(unverified.body.code, "KPAY_ATTEMPT_UNVERIFIED");
   assert.equal((await create("blocked")).statusCode, 409);
   queryResult.paymentOrderList = [];
   queryResult.payAmount = 99;
@@ -322,13 +324,37 @@ describe("Wallet-only KPay", () => {
 
     for (const overrides of [
       { payAmount: 99 }, { managedOrderNo: "other" }, { managedOrderState: 4 }, { managedOrderState: [1] },
-      { paymentOrderList: [{ result: 1 }] }, { paymentOrderList: [{ result: 2 }] },
     ]) {
       queryResult = { ...payableResult, ...overrides };
       const refused = await resume();
       assert.equal(refused.statusCode, 502);
       assert.equal(refused.body.data?.checkoutUrl, undefined);
     }
+    const reconcile = () => request(orders, "post", "/kpay/orders/:paymentId/reconcile", {
+      user, params: { paymentId: id },
+    });
+    for (const result of [1, 2, undefined]) {
+      queryResult = { ...payableResult, paymentOrderList: [{ result }] };
+      for (const action of [resume, reconcile]) {
+        const refused = await action();
+        assert.equal(refused.statusCode, 409);
+        assert.equal(refused.body.code, "KPAY_ATTEMPT_UNVERIFIED");
+        assert.equal(refused.body.data?.checkoutUrl, undefined);
+      }
+    }
+    queryResult = () => { throw Object.assign(new Error("訂單不存在"), { code: "KPAY_ORDER_NOT_FOUND" }); };
+    for (const action of [resume, reconcile]) {
+      const refused = await action();
+      assert.equal(refused.statusCode, 409);
+      assert.equal(refused.body.code, "KPAY_ORDER_NOT_FOUND");
+      assert.equal(refused.body.data?.checkoutUrl, undefined);
+    }
+    assert.equal((await ref.get()).data().status, "PENDING");
+    const duplicate = await request(orders, "post", "/kpay/orders", {
+      user, body: { amount: 110, idempotencyKey: "new-amount" },
+    });
+    assert.equal(duplicate.body.code, "KPAY_UNRESOLVED");
+    assert.equal(gatewayCalls, calls);
     queryResult = () => { throw new Error("Gateway unavailable"); };
     assert.equal((await resume()).body.code, "KPAY_VERIFICATION_REQUIRED");
 

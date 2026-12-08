@@ -78,6 +78,10 @@ The response status includes `CREATING`, `PENDING`, `CREATION_UNKNOWN`, `RECONCI
 
 `POST /api/payment/kpay/orders/:paymentId/reconcile` queries KPay by merchant order number, validates the merchant, order, amount and currency, and processes a paid result transactionally. A confirmed expired or closed managed order releases its matching lock only if any returned payment orders have a documented unsuccessful, revoked or closed result. Wallet checks on return from checkout and when the user chooses **Check status**. Query errors and inconsistent results remain unresolved and never release the lock.
 
+Both **Check status** and **Resume same payment** return `409` if KPay reports that it cannot find the order (`KPAY_ORDER_NOT_FOUND`) or if a payment attempt cannot be verified (`KPAY_ATTEMPT_UNVERIFIED`). Neither response changes the stored payment status or releases its lock. Check again later; if the issue persists, use the payment reference to investigate with support and confirm the merchant and environment with KPay. The server logs the managed order state and attempt states for unverified attempts.
+
+Paid, expired and closed orders have no row actions. If Wallet cannot refresh its balance after confirming payment, use the separate **Refresh wallet balance** action; it does not contact KPay.
+
 ### KPay webhook
 
 `POST /api/payment/kpay/notify`

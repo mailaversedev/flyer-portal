@@ -28,6 +28,14 @@ test("managed-order result requests use the documented GET signature", async () 
       return { ok: true, json: async () => ({ code: 10000, data: { managedOrderState: 1 } }) };
     };
     assert.deepEqual(await getManagedOrderResult("merchant-order"), { managedOrderState: 1 });
+    global.fetch = async () => ({
+      ok: true, status: 200, json: async () => ({ message: "訂單不存在" }),
+    });
+    await assert.rejects(getManagedOrderResult("merchant-order"), { code: "KPAY_ORDER_NOT_FOUND", gatewayStatus: 200 });
+    global.fetch = async () => ({
+      ok: false, status: 503, json: async () => ({ message: "Unavailable" }),
+    });
+    await assert.rejects(getManagedOrderResult("merchant-order"), { code: "KPAY_GATEWAY_ERROR", gatewayStatus: 503 });
   } finally {
     global.fetch = originalFetch;
     for (const name of names) {

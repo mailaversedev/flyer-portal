@@ -492,7 +492,13 @@ const reconcilePayment = async ({ ref, payment, updateTime }, { reserveCheckout 
     if (result.paymentOrderList != null &&
         (!Array.isArray(result.paymentOrderList) ||
          result.paymentOrderList.some((order) => ![3, 5, 6].includes(readKPayState(order?.result))))) {
-      throw new Error("KPay order result contains an unverified payment");
+      const error = new Error("KPay order result contains an unverified payment");
+      error.code = "KPAY_ATTEMPT_UNVERIFIED";
+      error.managedOrderState = state;
+      error.paymentAttemptStates = Array.isArray(result.paymentOrderList)
+        ? result.paymentOrderList.slice(0, 20).map((order) => readKPayState(order?.result) ?? null)
+        : "invalid list";
+      throw error;
     }
     payable = await db.runTransaction(async (transaction) => {
       const currentSnapshot = await transaction.get(ref);
@@ -544,16 +550,27 @@ const reconcilePayment = async ({ ref, payment, updateTime }, { reserveCheckout 
   };
 };
 
+const sendVerificationError = (res, error, message) => {
+  const reason = {
+    KPAY_ORDER_NOT_FOUND: "KPay could not find this order; its payment status is unconfirmed",
+    KPAY_ATTEMPT_UNVERIFIED: "A payment attempt on this order could not be verified",
+  };
+  if (Object.hasOwn(reason, error.code)) {
+    return res.status(409).json({ success: false, code: error.code, message: reason[error.code] });
+  }
+  return res.status(502).json({ success: false, code: "KPAY_VERIFICATION_REQUIRED", message });
+};
+
 router.post("/kpay/orders/:paymentId/reconcile", async (req, res) => {
+  res.set("Cache-Control", "no-store");
   try {
     const authorized = await readAuthorizedPayment(req, res);
     if (!authorized) return;
     const { payment } = await reconcilePayment(authorized);
-    res.set("Cache-Control", "no-store");
     return res.status(200).json({ success: true, data: serializePayment(payment) });
   } catch (error) {
     console.error("Error reconciling KPay payment:", error);
-    return res.status(502).json({ success: false, message: "Unable to verify the payment with KPay" });
+    return sendVerificationError(res, error, "Unable to verify the payment with KPay");
   }
 });
 
@@ -579,9 +596,7 @@ router.post("/kpay/orders/:paymentId/resume", async (req, res) => {
     return res.status(200).json({ success: true, data: { ...data, checkoutUrl } });
   } catch (error) {
     console.error("Error resuming KPay payment:", error);
-    return res.status(502).json({
-      success: false, code: "KPAY_VERIFICATION_REQUIRED", message: "Unable to verify that the payment can be resumed with KPay",
-    });
+    return sendVerificationError(res, error, "Unable to verify that the payment can be resumed with KPay");
   }
 });
 

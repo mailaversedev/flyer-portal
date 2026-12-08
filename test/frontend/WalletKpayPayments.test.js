@@ -39,15 +39,19 @@ beforeEach(() => {
 test("uses server history without browser payment state and loads older payments", async () => {
   ApiService.listKpayOrders.mockResolvedValueOnce(history([
     payment("first-order", "PENDING"), payment("bundle-order", "PAID", "bundle_purchase"),
+    payment("closed-order", "CANCELLED"),
   ], "page-2")).mockResolvedValueOnce(history([payment("older-order", "EXPIRED")]));
   renderWallet();
   await screen.findByText("first-order");
   expect(row("first-order").getByRole("button", { name: "walletKpay.resume" })).toBeEnabled();
   expect(row("bundle-order").getByText("walletKpay.status.PAID")).toBeInTheDocument();
+  expect(row("bundle-order").queryByRole("button")).not.toBeInTheDocument();
+  expect(row("closed-order").getByText("walletKpay.status.CANCELLED")).toBeInTheDocument();
+  expect(row("closed-order").queryByRole("button")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "walletPage.payWithKpay" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "walletKpay.more" }));
   await screen.findByText("older-order");
-  expect(row("older-order").queryByRole("button", { name: "walletKpay.resume" })).not.toBeInTheDocument();
+  expect(row("older-order").queryByRole("button")).not.toBeInTheDocument();
   expect(ApiService.listKpayOrders).toHaveBeenLastCalledWith("page-2", expect.objectContaining({ signal: expect.anything() }));
 });
 
@@ -81,9 +85,33 @@ test("checks a legacy return and distinguishes paid from a wallet refresh failur
   await screen.findByText("kpayPayment.refresh_error");
   expect(row("old-order").getByText("walletKpay.status.PAID")).toBeInTheDocument();
   expect(screen.queryByText("walletKpay.paid")).not.toBeInTheDocument();
-  fireEvent.click(row("old-order").getByRole("button", { name: "walletKpay.refreshBalance" }));
+  expect(row("old-order").queryByRole("button")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "walletKpay.refreshBalance" }));
   await screen.findByText("walletKpay.paid");
   expect(ApiService.getKpayOrder).toHaveBeenCalledWith("old-order", expect.objectContaining({ reconcile: true }));
+  expect(ApiService.getKpayOrder).toHaveBeenCalledTimes(1);
+  expect(refreshWallet).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+  ["KPAY_ORDER_NOT_FOUND", "walletKpay.orderNotFound", "check"],
+  ["KPAY_ATTEMPT_UNVERIFIED", "walletKpay.attemptUnverified", "resume"],
+])("%s keeps the payment retryable by status only", async (code, message, action) => {
+  const pending = payment("pending-order", "PENDING");
+  ApiService.listKpayOrders.mockResolvedValue(history([pending]));
+  const request = action === "resume" ? ApiService.resumeKpayOrder : ApiService.getKpayOrder;
+  request.mockRejectedValueOnce(Object.assign(new Error("Unconfirmed"), { code }));
+  ApiService.getKpayOrder.mockResolvedValue(response(pending));
+  renderWallet();
+  await screen.findByText("pending-order");
+  fireEvent.click(row("pending-order").getByRole("button", { name: `walletKpay.${action}` }));
+  expect(await screen.findByText(message)).toHaveAttribute("role", "alert");
+  expect(row("pending-order").queryByRole("button", { name: "walletKpay.resume" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "walletPage.payWithKpay" })).toBeDisabled();
+  expect(window.location.hash).toBe("");
+  fireEvent.click(row("pending-order").getByRole("button", { name: "walletKpay.check" }));
+  await waitFor(() => expect(row("pending-order").getByRole("button", { name: "walletKpay.resume" })).toBeEnabled());
+  expect(ApiService.createKpayOrder).not.toHaveBeenCalled();
 });
 
 test("a failed return remains retryable with its payment reference", async () => {
