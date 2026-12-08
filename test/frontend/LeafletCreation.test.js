@@ -76,7 +76,8 @@ test("Read still uses shared Pro defaults and proceeds through targeting and cou
   expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({ type: "leaflet" }));
 });
 
-test("Read direct uploads retain the existing target/budget shortcut", async () => {
+test("Read direct uploads skip generation and post with the uploaded cover", async () => {
+  ApiService.uploadFilesFromData.mockResolvedValueOnce({ coverPhoto: "https://example.com/uploaded-read.png" });
   renderFlow({
     pathname: "/flyer/create/leaflet",
     state: { isDirectUpload: true, uploadedImage: "blob:uploaded-read" },
@@ -85,6 +86,14 @@ test("Read direct uploads retain the existing target/budget shortcut", async () 
   expect(screen.getByText("direct upload: true")).toBeInTheDocument();
   expect(screen.queryByLabelText("leafletPro.prompts")).not.toBeInTheDocument();
   expect(ApiService.generateLeaflet).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "no reward" }));
+  fireEvent.click(screen.getByRole("button", { name: "creation.noCoupon" }));
+  await screen.findByText("flyer list");
+  expect(ApiService.uploadFilesFromData).toHaveBeenCalledWith({ coverPhoto: "blob:uploaded-read" });
+  expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({
+    type: "leaflet",
+    data: expect.objectContaining({ coverPhoto: "https://example.com/uploaded-read.png" }),
+  }));
 });
 
 test("Read editing remains asset-locked instead of mounting Pro generation controls", async () => {

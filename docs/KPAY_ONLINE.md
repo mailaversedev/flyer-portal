@@ -60,7 +60,15 @@ Redirect the browser to `checkoutUrl`. The URL contains a short-lived KPay signa
 
 If creation is still in progress or its outcome is uncertain, the server responds with HTTP `202` and the existing payment ID, without a checkout URL. Do not submit a new payment merely because this response or the client request timed out. A company can have only one unresolved order per payment purpose, including across tabs and devices. A different attempt receives HTTP `409`, code `KPAY_UNRESOLVED`, and the earlier payment reference.
 
-**Flyer and wallet top-ups:** The credit request modal creates a `wallet_topup` order for the amount entered, independent of the flyer budget. Bank transfer and FPS still require receipts. Before creating a flyer checkout, the portal saves the current step, form data and local images in browser storage, tied to the originating route and checkout attempt. Return in the same browser tab and on the same origin to resume the draft. If a browser image URL has expired, the portal uses the exact image previously saved for that URL; if it cannot recover the image, it does not start a checkout. Closing the modal does not cancel payment or discard the draft. The draft remains available after payment and is updated while the user continues editing; it is removed after successful flyer creation. The portal polls the order and refreshes the wallet only after the backend reports `PAID`; a browser return alone is not confirmation. Returning does not submit the flyer or advance the wizard.
+**Flyer and wallet top-ups:** Wallet is the only customer-facing KPay screen. The flyer **Top up** button warns about losing unsaved edits and opens Wallet; no payment-linked flyer drafts are saved or restored. If a flyer cannot be posted for lack of credit, the user can submit a bank transfer or FPS receipt in the manual credit request form. New customer KPay orders return to Wallet; legacy flyer payment links are forwarded to Wallet. A browser return alone is not confirmation.
+
+After a manual credit request is approved, the user can return to **Target Budget** and select **Refresh balance** to see the latest HKD credit without leaving or resetting the flyer. Refreshing does not submit the flyer.
+
+### List and resume Wallet payments
+
+`GET /api/payment/kpay/orders?cursor=<nextCursor>` lists the authenticated company's customer KPay orders, newest first, including prior flyer payments. Pass the returned `nextCursor` to load older orders. UAT orders and manual credit requests are not part of this list.
+
+`POST /api/payment/kpay/orders/:paymentId/resume` verifies the existing order with KPay before offering a fresh checkout URL for the **same order and amount**. It does not create another order. Check status on Wallet if an order cannot be resumed. To pay a different amount, wait for the original order to be verified paid, expired, or closed. Closing checkout does not cancel the order.
 
 ### Read locally processed payment status
 
@@ -68,7 +76,7 @@ If creation is still in progress or its outcome is uncertain, the server respond
 
 The response status includes `CREATING`, `PENDING`, `CREATION_UNKNOWN`, `RECONCILIATION_REQUIRED`, `EXPIRED`, `CANCELLED`, or `PAID`. Older records may also have `FAILED` or `CREATION_FAILED`; these are treated as unresolved because they do not prove the KPay order is final. `PAID` means a signed KPay webhook or authenticated KPay order query confirmed payment and the wallet credit transaction was committed.
 
-`POST /api/payment/kpay/orders/:paymentId/reconcile` queries KPay by merchant order number, validates the merchant, order, amount and currency, and processes a paid result transactionally. A confirmed expired or closed managed order releases its matching lock only if any returned payment orders have a documented unsuccessful, revoked or closed result. The portal reconciles on the initial check and periodically while polling. Query errors and inconsistent results remain unresolved and are shown as errors; they never release the lock.
+`POST /api/payment/kpay/orders/:paymentId/reconcile` queries KPay by merchant order number, validates the merchant, order, amount and currency, and processes a paid result transactionally. A confirmed expired or closed managed order releases its matching lock only if any returned payment orders have a documented unsuccessful, revoked or closed result. Wallet checks on return from checkout and when the user chooses **Check status**. Query errors and inconsistent results remain unresolved and never release the lock.
 
 ### KPay webhook
 

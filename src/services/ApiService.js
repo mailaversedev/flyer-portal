@@ -175,8 +175,7 @@ class ApiService {
 
     if (!window.location.pathname.includes("/staff/login")) {
       const current = new URL(window.location.href);
-      const isPaymentReturn = current.searchParams.has("kpayPaymentId") &&
-        current.searchParams.has("kpayPurpose");
+      const isPaymentReturn = current.searchParams.has("kpayPaymentId");
       const isPaymentPage = current.pathname === "/wallet" ||
         /^\/flyer\/create\/(leaflet|qr|query)$/.test(current.pathname);
       let hasPendingPayment = false;
@@ -599,6 +598,18 @@ class ApiService {
       ...options,
       method: "POST",
       body: JSON.stringify(payload),
+    });
+  }
+
+  static async listKpayOrders(cursor, options = {}) {
+    const query = cursor ? `?${new URLSearchParams({ cursor })}` : "";
+    return this.makeRequest(`/api/payment/kpay/orders${query}`, options);
+  }
+
+  static async resumeKpayOrder(paymentId, options = {}) {
+    return this.makeRequest(`/api/payment/kpay/orders/${encodeURIComponent(paymentId)}/resume`, {
+      ...options,
+      method: "POST",
     });
   }
 

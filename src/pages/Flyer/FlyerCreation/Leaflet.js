@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { ChevronLeft, Sparkles } from "lucide-react";
@@ -7,14 +7,11 @@ import { useLocation, useNavigate, useParams } from "react-router";
 import FlyerContentStep from "../../../components/Flyer/FlyerContentStep";
 import TargetBudget from "../../../components/Flyer/TargetBudget";
 import CreditRequestModal from "../../Wallet/CreditRequestModal";
-import { DEFAULT_BUDGET, validateTargetBudgetStep } from "../../../utils/FlyerValidationUtil";
+import { validateTargetBudgetStep } from "../../../utils/FlyerValidationUtil";
 import CouponBuilder from "../../../components/Flyer/CouponBuilder";
 import { uploadFlyerCoupons } from "../../../utils/FlyerCouponUpload";
 import ApiService from "../../../services/ApiService";
-import useKpayPayment from "../../../hooks/useKpayPayment";
-import useFlyerTopUpDraft from "../../../hooks/useFlyerTopUpDraft";
-import { readTopUpAttempt } from "../../../utils/KpayTopUpAttempt";
-import KpayPaymentStatus from "../../../components/Payment/KpayPaymentStatus";
+import useFlyerPosting from "../../../hooks/useFlyerPosting";
 import { isSuperAdmin } from "../../../utils/AuthUtil";
 import {
   normalizeLeafletResolution,
@@ -24,22 +21,6 @@ import { createCreativeDefaults, getFlyerGenerationTokenCost } from "../../../ut
 import { ALL_DISTRICTS } from "../../../utils/DistrictTargeting";
 import "../../../components/Flyer/Leaflet/Step1Content.css";
 import "./Leaflet.css";
-
-const LEAFLET_DRAFT_STORAGE_KEY = "leafletCreationDraftV1";
-const LEAFLET_PAYMENT_PURPOSE = "target_budget_direct";
-const LEAFLET_PENDING_PAYMENT_KEY = `kpayPending:${LEAFLET_PAYMENT_PURPOSE}`;
-
-const safeParseJson = (value) => {
-  if (!value) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(value);
-  } catch (_error) {
-    return null;
-  }
-};
 
 const formatDateTimeLocal = (dateString) => {
   if (!dateString) return "";
@@ -51,29 +32,6 @@ const formatDateTimeLocal = (dateString) => {
   const hours = String(date.getHours()).padStart(2, "0");
   const minutes = String(date.getMinutes()).padStart(2, "0");
   return `${year}-${month}-${day}T${hours}:${minutes}`;
-};
-
-const readPaymentReturn = (location, isEditMode) => {
-  if (isEditMode || location.state?.startNewCreation || location.state?.isDirectUpload) {
-    return null;
-  }
-
-  const params = new URLSearchParams(location.search);
-  const purpose = params.get("kpayPurpose");
-  if (purpose && purpose !== LEAFLET_PAYMENT_PURPOSE) return null;
-  const pendingPaymentId = sessionStorage.getItem(LEAFLET_PENDING_PAYMENT_KEY);
-  // A stored pending payment alone must never turn a normal creation into a
-  // payment return. Older return URLs may supply the purpose without an ID.
-  const paymentId = params.get("kpayPaymentId") ||
-    (purpose === LEAFLET_PAYMENT_PURPOSE ? pendingPaymentId : null);
-  if (!paymentId) return null;
-
-  const draft = safeParseJson(sessionStorage.getItem(LEAFLET_DRAFT_STORAGE_KEY));
-  if (!draft?.leafletData || ![2, 3].includes(draft.currentStep)) return null;
-  // Legacy payment drafts did not contain an ID; require the matching pending
-  // checkout in that case. Never restore a draft for a different payment.
-  if ((draft.paymentId || pendingPaymentId) !== paymentId) return null;
-  return { draft, paymentId, key: location.key, state: location.state };
 };
 
 const DEFAULT_LEAFLET_DATA = {
@@ -296,49 +254,24 @@ const LeafletEditForm = ({ data, onUpdate, t }) => {
   );
 };
 
-const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
+const LeafletCreation = () => {
   const { t } = useTranslation();
   const { flyerId } = useParams();
   const isEditMode = Boolean(flyerId);
   const isSuperAdminUser = isSuperAdmin();
   const location = useLocation();
-  const [paymentReturn] = useState(() => readPaymentReturn(location, isEditMode));
-  const savedDraft = topUpDraft || paymentReturn?.draft;
-  const isPaymentReturn = Boolean(paymentReturn && !isEditMode &&
-    location.key === paymentReturn.key && location.state === paymentReturn.state);
-  const paymentReturnActiveRef = useRef(isPaymentReturn);
-  paymentReturnActiveRef.current = isPaymentReturn;
-  const [currentStep, setCurrentStep] = useState(() => [1, 2, 3].includes(savedDraft?.currentStep) ? savedDraft.currentStep : 1);
-  const [leafletData, setLeafletData] = useState(() => ({ ...DEFAULT_LEAFLET_DATA, ...savedDraft?.leafletData }));
+  const [currentStep, setCurrentStep] = useState(1);
+  const [leafletData, setLeafletData] = useState(DEFAULT_LEAFLET_DATA);
   const [loading, setLoading] = useState("");
   const [isFetching, setIsFetching] = useState(isEditMode);
-  const [isFreeAttempt, setIsFreeAttempt] = useState(savedDraft?.isFreeAttempt || false);
-  const [generatedHistory, setGeneratedHistory] = useState(savedDraft?.generatedHistory || []);
+  const [isFreeAttempt, setIsFreeAttempt] = useState(false);
+  const [generatedHistory, setGeneratedHistory] = useState([]);
   const [walletSummary, setWalletSummary] = useState(null);
-  const [showCreditModal, setShowCreditModal] = useState(Boolean(topUpPaymentId));
-  const [draftId, setDraftId] = useState(topUpDraftId);
   const [merchantOptions, setMerchantOptions] = useState([]);
   const step1Ref = useRef();
   const navigate = useNavigate();
-  const isDirectUpload = location.state?.isDirectUpload ||
-    ((topUpDraft || isPaymentReturn) && savedDraft?.isDirectUpload) || false;
-  const draft = useMemo(() => ({
-    leafletData, currentStep, generatedHistory, isFreeAttempt, isDirectUpload,
-  }), [leafletData, currentStep, generatedHistory, isFreeAttempt, isDirectUpload]);
-  const finishDraft = useFlyerTopUpDraft(location.pathname, draftId, draft, t);
-  const payment = useKpayPayment({
-    purpose: LEAFLET_PAYMENT_PURPOSE,
-    enabled: isPaymentReturn,
-    paymentId: paymentReturn?.paymentId,
-    onPaid: async (_payment, options) => {
-      const response = await ApiService.getCompanyWallet(options);
-      if (!paymentReturnActiveRef.current || options.signal.aborted) return;
-      if (!response.success || !response.data) throw new Error("Unable to refresh wallet");
-      setWalletSummary(response.data);
-      toast.success(t("targetBudget.kpayBudgetPaidSuccess"));
-    },
-  });
-  const legacyPaymentPending = !["idle", "paid"].includes(payment.status);
+  const isDirectUpload = Boolean(location.state?.isDirectUpload);
+  const { postFlyer, needsCredit, closeCreditRequest, completeCreditRequest } = useFlyerPosting();
 
   const tokenCost = getFlyerGenerationTokenCost(leafletData.resolution);
   const availableTokens = Number(walletSummary?.balance) || 0;
@@ -348,12 +281,10 @@ const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
   const canGenerate = hasFreeAttemptRemaining || hasEnoughTokens;
 
   useEffect(() => {
-    if (isEditMode || isPaymentReturn || topUpDraft) {
+    if (isEditMode) {
       return;
     }
 
-    sessionStorage.removeItem(LEAFLET_DRAFT_STORAGE_KEY);
-    sessionStorage.removeItem(LEAFLET_PENDING_PAYMENT_KEY);
     const uploadedImage = location.state?.isDirectUpload && location.state?.uploadedImage;
     setLeafletData({
       ...DEFAULT_LEAFLET_DATA,
@@ -361,9 +292,9 @@ const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
     });
     setGeneratedHistory([]);
     setIsFreeAttempt(false);
-    setShowCreditModal(false);
+    closeCreditRequest();
     setCurrentStep(uploadedImage ? 2 : 1);
-  }, [isEditMode, isPaymentReturn, location.key, location.state, topUpDraft]);
+  }, [isEditMode, location.key, location.state, closeCreditRequest]);
 
   useEffect(() => {
     if (!isEditMode) {
@@ -440,17 +371,6 @@ const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
 
     fetchWallet();
   }, [isEditMode, isSuperAdminUser]);
-
-  const handleCreditRequestSuccess = () => {
-    setShowCreditModal(false);
-    toast.success("Thank you. The Amount will be credited within 12hours. Please kindly email us if you have any troubles.");
-  };
-
-  const refreshCreditBalance = async (_payment, options) => {
-    const response = await ApiService.getCompanyWallet(options);
-    if (options.signal.aborted || !response.success || !response.data) throw new Error("Unable to refresh wallet");
-    setWalletSummary(response.data);
-  };
 
   const handleNext = async () => {
     if (currentStep === 1) {
@@ -543,17 +463,6 @@ const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
         return;
       }
 
-      const noReward = Boolean(leafletData?.targetBudget?.noReward || leafletData?.noReward);
-      if (!noReward && !isSuperAdminUser) {
-        const budget = Number(leafletData?.targetBudget?.budget || leafletData?.budget || DEFAULT_BUDGET);
-        const creditBalanceHkd = Number(walletSummary?.creditBalanceHkd) || 0;
-
-        if (budget > creditBalanceHkd) {
-          setShowCreditModal(true);
-          return;
-        }
-      }
-
       setCurrentStep(3);
     }
   };
@@ -568,17 +477,6 @@ const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
   };
 
   const handleCreate = async () => {
-    const noReward = Boolean(leafletData?.targetBudget?.noReward || leafletData?.noReward);
-    if (!noReward && !isSuperAdminUser) {
-      const budget = Number(leafletData?.targetBudget?.budget || leafletData?.budget || DEFAULT_BUDGET);
-      const creditBalanceHkd = Number(walletSummary?.creditBalanceHkd) || 0;
-
-      if (budget > creditBalanceHkd) {
-        setShowCreditModal(true);
-        return;
-      }
-    }
-
     try {
       setLoading(t("leafletCreation.creatingWait"));
 
@@ -606,21 +504,14 @@ const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
         coverPhoto: uploadedFileUrls.coverPhoto || leafletData.coverPhoto,
       };
 
-      const response = await ApiService.createFlyer({
+      const response = await postFlyer({
         type: "leaflet",
         companyId: companyId || undefined,
         data: finalData,
       });
 
+      if (!response) return;
       if (response.success) {
-        try {
-          await finishDraft();
-        } catch (error) {
-          console.error("Could not clear the completed flyer draft:", error);
-          toast.error(t("kpayPayment.draftCleanupError"));
-        }
-        sessionStorage.removeItem(LEAFLET_DRAFT_STORAGE_KEY);
-        sessionStorage.removeItem(LEAFLET_PENDING_PAYMENT_KEY);
         navigate("/flyer", {
           state: {
             success: true,
@@ -692,13 +583,6 @@ const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
         )}
 
         <div className="step-content">
-          {!showCreditModal && readTopUpAttempt() && (
-            <div className="wallet-page-panel" role="status">
-              <p>{t("kpayPayment.unresolved")}</p>
-              <button type="button" className="nav-button" onClick={() => setShowCreditModal(true)}>{t("kpayPayment.resume")}</button>
-            </div>
-          )}
-          <KpayPaymentStatus {...payment} />
           {isFetching ? (
             <div className="loading-indicator-text">{t("creation.loadingFlyer")}</div>
           ) : isEditMode ? (
@@ -831,7 +715,7 @@ const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
                 <TargetBudget
                   data={leafletData}
                   walletSummary={walletSummary}
-                  onTopUp={() => setShowCreditModal(true)}
+                  onWalletRefresh={setWalletSummary}
                   onUpdate={updateLeafletData}
                   history={generatedHistory}
                   isDirectUpload={isDirectUpload}
@@ -892,7 +776,7 @@ const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
                   <button
                     className="nav-button"
                     onClick={handleCreate}
-                    disabled={loading || legacyPaymentPending}
+                    disabled={loading}
                     style={{
                       backgroundColor: "transparent",
                       border: "1px solid #3b82f6",
@@ -904,7 +788,7 @@ const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
                   <button
                     className="nav-button next-button"
                     onClick={handleNext}
-                    disabled={loading || legacyPaymentPending}
+                    disabled={loading}
                   >
                     {t("creation.proceedToCoupon")}
                   </button>
@@ -915,7 +799,7 @@ const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
                 <button
                   className="nav-button generate-button"
                   onClick={handleCreate}
-                  disabled={loading || legacyPaymentPending}
+                  disabled={loading}
                 >
                   {t("creation.create")}
                 </button>
@@ -924,15 +808,10 @@ const LeafletCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
           )}
         </div>
 
-        {showCreditModal && (
+        {needsCredit && (
           <CreditRequestModal
-            paymentId={topUpPaymentId}
-            draft={draft}
-            draftId={draftId}
-            onDraftSaved={setDraftId}
-            onPaid={refreshCreditBalance}
-            onClose={() => setShowCreditModal(false)}
-            onSuccess={handleCreditRequestSuccess}
+            onClose={closeCreditRequest}
+            onSuccess={completeCreditRequest}
           />
         )}
       </div>

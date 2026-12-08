@@ -237,3 +237,13 @@
     min-width: 620px;
   }
 }
+.wallet-kpay-orders {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.wallet-kpay-orders code {
+  overflow-wrap: anywhere;
+}

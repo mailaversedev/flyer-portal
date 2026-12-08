@@ -37,6 +37,7 @@ jest.mock("../../src/components/Flyer/TargetBudget", () => (props) => (
   </div>
 ));
 jest.mock("../../src/components/Flyer/CouponBuilder", () => () => <div>coupon</div>);
+jest.mock("../../src/pages/Wallet/CreditRequestModal", () => () => null);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -105,7 +106,7 @@ test("direct upload from the QR card enters the QR flow without generation or bi
   renderFlow("/flyer");
   const file = new File(["image"], "flyer.png", { type: "image/png" });
   userEvent.upload(screen.getByLabelText("flyerPage.qrTitle: flyerPage.leafletSecondary"), file);
-  expect(screen.getByText("flyer.png")).toBeInTheDocument();
+  expect(await screen.findByText("flyer.png")).toBeInTheDocument();
   expect(screen.queryByAltText("Cover preview")).not.toBeInTheDocument();
   enterWebsite();
   await proceedToBudget();

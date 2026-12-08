@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router";
 
 import ApiService from "../../services/ApiService";
-import { toast } from "react-toastify";
-import CreditRequestModal from "../../pages/Wallet/CreditRequestModal";
 import { isSuperAdmin } from "../../utils/AuthUtil";
 import {
   MIN_BUDGET,
@@ -17,10 +16,24 @@ import {
 import FlyerPreview from "./FlyerPreview";
 import eventUtils from "../../utils/EventCreationUtil";
 import { ALL_DISTRICTS } from "../../utils/DistrictTargeting";
-import { getTopUpReturnId } from "../../utils/FlyerTopUpDraft";
-import { readTopUpAttempt } from "../../utils/KpayTopUpAttempt";
 
 import "./TargetBudget.css";
+
+const FlyerTopUpButton = () => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const goToWallet = () => {
+    if (window.confirm(t("targetBudget.flyerTopUpLeaveWarning"))) {
+      navigate("/wallet");
+    }
+  };
+
+  return (
+    <button type="button" className="wallet-request-credit-btn" onClick={goToWallet}>
+      {t("targetBudget.topUp")}
+    </button>
+  );
+};
 
 const formatDateTimeLocal = (dateString) => {
   if (!dateString) return "";
@@ -43,12 +56,8 @@ const TargetBudget = ({
   isSuperAdminUser = false,
   merchantOptions = [],
   isEvent = false,
-  onTopUp,
   walletSummary,
-  topUpDraft,
-  topUpDraftId,
-  onTopUpDraftSaved,
-  topUpPaymentId,
+  onWalletRefresh,
 }) => {
   const { t, i18n } = useTranslation();
   const showNoRewardOption = isSuperAdmin();
@@ -71,9 +80,29 @@ const TargetBudget = ({
   const [isLoadingBuildings, setIsLoadingBuildings] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [localWallet, setWallet] = useState(null);
-  const [showCreditModal, setShowCreditModal] = useState(() => Boolean(topUpPaymentId &&
-    getTopUpReturnId(window.location.search) === topUpPaymentId));
+  const [refreshingWallet, setRefreshingWallet] = useState(false);
+  const [walletRefreshError, setWalletRefreshError] = useState(false);
   const wallet = walletSummary === undefined ? localWallet : walletSummary;
+  const walletCredit = wallet?.creditBalanceHkd;
+  const canRefreshWallet = !isEvent && !showNoRewardOption;
+
+  const refreshWallet = async () => {
+    setRefreshingWallet(true);
+    setWalletRefreshError(false);
+    try {
+      const response = await ApiService.getCompanyWallet({ cache: "no-store" });
+      if (!response?.success || !Number.isFinite(response.data?.creditBalanceHkd)) {
+        throw new Error("Wallet response did not contain a valid HKD balance");
+      }
+      if (onWalletRefresh) onWalletRefresh(response.data);
+      else setWallet(response.data);
+    } catch (error) {
+      console.error("Failed to refresh company wallet", error);
+      setWalletRefreshError(true);
+    } finally {
+      setRefreshingWallet(false);
+    }
+  };
 
   const companyNature =
     data?.companyNature || ApiService.getCurrentCompany()?.nature || getStoredCompanyNature();
@@ -535,25 +564,25 @@ const TargetBudget = ({
             <div className="form-group">
               <div className="budget-heading">
                 <label className="form-label" htmlFor="flyer-budget">{t("targetBudget.budgetHkd")}</label>
-                {!showNoRewardOption && (onTopUp || topUpDraft) && (
-                  <button type="button" className="wallet-request-credit-btn" onClick={onTopUp || (() => setShowCreditModal(true))}>
-                    {t("targetBudget.topUp")}
-                  </button>
-                )}
+                {!isEvent && !showNoRewardOption && <FlyerTopUpButton />}
               </div>
-              {!showCreditModal && !onTopUp && readTopUpAttempt() && (
-                <div role="status">
-                  <p>{t("kpayPayment.unresolved")}</p>
-                  <button type="button" className="nav-button" onClick={() => setShowCreditModal(true)}>{t("kpayPayment.resume")}</button>
-                </div>
-              )}
               
-              {wallet && (
+              {(Number.isFinite(walletCredit) || canRefreshWallet) && (
                 <div className="wallet-balance-display">
-                  <span>Current Wallet Balance:</span>
-                  <strong className="wallet-balance-amount">HK${(Number(wallet.creditBalanceHkd) || 0).toFixed(2)}</strong>
+                  <span aria-live="polite">
+                    {t("targetBudget.currentWalletBalance")}:{" "}
+                    {Number.isFinite(walletCredit) ? (
+                      <strong className="wallet-balance-amount">HK${walletCredit.toFixed(2)}</strong>
+                    ) : t("targetBudget.walletBalanceUnavailable")}
+                  </span>
+                  {canRefreshWallet && (
+                    <button type="button" className="wallet-request-credit-btn" disabled={refreshingWallet} onClick={refreshWallet}>
+                      {t(refreshingWallet ? "targetBudget.refreshingBalance" : "targetBudget.refreshBalance")}
+                    </button>
+                  )}
                 </div>
               )}
+              {walletRefreshError && <p role="alert">{t("targetBudget.walletRefreshError")}</p>}
 
               <div className="budget-slider-container">
                 <input
@@ -597,24 +626,6 @@ const TargetBudget = ({
           t={t}
         />
       </div>
-      {showCreditModal && (
-        <CreditRequestModal
-          paymentId={topUpPaymentId}
-          draft={topUpDraft}
-          draftId={topUpDraftId}
-          onDraftSaved={onTopUpDraftSaved}
-          onClose={() => setShowCreditModal(false)}
-          onSuccess={() => {
-            setShowCreditModal(false);
-            toast.success(t("walletPage.creditRequestSubmitted"));
-          }}
-          onPaid={async (_payment, options) => {
-            const response = await ApiService.getCompanyWallet(options);
-            if (options.signal.aborted || !response.success || !response.data) throw new Error("Unable to refresh wallet");
-            setWallet(response.data);
-          }}
-        />
-      )}
     </div>
   );
 };

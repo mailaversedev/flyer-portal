@@ -1,5 +1,5 @@
 import React from "react";
-import { BrowserRouter as Router, Navigate, Routes, Route } from "react-router";
+import { BrowserRouter as Router, Navigate, Routes, Route, useLocation } from "react-router";
 import { ToastContainer } from 'react-toastify';
 import Layout from "./components/Layout/Layout";
 import Dashboard from "./pages/Dashboard/Dashboard";
@@ -8,7 +8,6 @@ import CouponEdit from "./pages/Coupons/CouponEdit";
 import CouponClaims from "./pages/Coupons/CouponClaims";
 import Marketplace from "./pages/Marketplace/Marketplace";
 import Flyer from "./pages/Flyer/Flyer";
-import FlyerTopUpReturn from "./components/Flyer/FlyerTopUpReturn";
 import LeafletCreation from "./pages/Flyer/FlyerCreation/Leaflet";
 import QueryCreation from "./pages/Flyer/FlyerCreation/Query";
 import QRGeneration from "./pages/Flyer/FlyerCreation/QRGeneration";
@@ -40,6 +39,14 @@ const SuperAdminRedirect = ({ children }) => {
   }
 
   return children;
+};
+
+const LegacyFlyerPaymentReturn = ({ children }) => {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const paymentId = params.get("kpayPaymentId");
+  if (!paymentId) return children;
+  return <Navigate to={`/wallet?${new URLSearchParams({ kpayPaymentId: paymentId })}`} replace />;
 };
 
 const DefaultHome = () => {
@@ -107,13 +114,13 @@ function App() {
                     <Route path="/flyer" element={<Flyer />} />
                     <Route
                       path="/flyer/create/leaflet"
-                      element={<FlyerTopUpReturn page={LeafletCreation} />}
+                      element={<LegacyFlyerPaymentReturn><LeafletCreation /></LegacyFlyerPaymentReturn>}
                     />
                     <Route
                       path="/flyer/create/query"
-                      element={<FlyerTopUpReturn page={QueryCreation} />}
+                      element={<LegacyFlyerPaymentReturn><QueryCreation /></LegacyFlyerPaymentReturn>}
                     />
-                    <Route path="/flyer/create/qr" element={<FlyerTopUpReturn page={QRGeneration} />} />
+                    <Route path="/flyer/create/qr" element={<LegacyFlyerPaymentReturn><QRGeneration /></LegacyFlyerPaymentReturn>} />
                     <Route path="/flyer/create/event" element={<EventCreation />} />
                     <Route path="/flyer/edit/event/:flyerId" element={<EventEdit />} />
                     <Route

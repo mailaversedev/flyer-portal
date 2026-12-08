@@ -575,6 +575,7 @@ module.exports = function createCreationRouter(context) {
       if (error.message === "__INSUFFICIENT_CREDIT__") {
         return res.status(402).json({
           success: false,
+          code: "INSUFFICIENT_CREDIT",
           message: "Insufficient HKD credit to cover target budget",
         });
       }

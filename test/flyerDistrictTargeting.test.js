@@ -14,7 +14,7 @@ stub("../services/companyWalletService", {
 });
 const createCreationRouter = require("../routes/flyer/creation");
 
-async function create(targetBudget, companyDistrict = "Wan Chai") {
+async function postFlyer(targetBudget, companyDistrict = "Wan Chai") {
   const writes = [];
   const flyerRef = { id: "flyer", name: "flyers" };
   const companyRef = {
@@ -49,6 +49,11 @@ async function create(targetBudget, companyDistrict = "Wan Chai") {
     user: { role: "staff", companyId: "company" },
     body: { type: "leaflet", data: { ...(targetBudget === undefined ? {} : { targetBudget }) } },
   }, res);
+  return { res, writes, flyerRef };
+}
+
+async function create(targetBudget, companyDistrict) {
+  const { res, writes, flyerRef } = await postFlyer(targetBudget, companyDistrict);
   assert.equal(res.statusCode, 201, JSON.stringify(res.body));
   return writes.find(({ ref }) => ref === flyerRef).data;
 }
@@ -63,4 +68,12 @@ test("company district is used only when flyer district is missing or empty", as
   assert.equal(all.targetBudget.district, "ALL_DISTRICTS");
   assert.equal(all.targetBudget.propertyEstate, "");
   assert.equal((await create({ district: "" }, "")).targetBudget.district, "");
+});
+
+test("posting with insufficient HKD credit returns a stable 402 code without writing the flyer", async () => {
+  const { res, writes } = await postFlyer({ district: "ALL_DISTRICTS", budget: 100 });
+  assert.equal(res.statusCode, 402);
+  assert.equal(res.body.success, false);
+  assert.equal(res.body.code, "INSUFFICIENT_CREDIT");
+  assert.deepEqual(writes, []);
 });
