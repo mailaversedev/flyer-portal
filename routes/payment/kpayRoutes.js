@@ -2,8 +2,10 @@ const crypto = require("crypto");
 const express = require("express");
 
 const { TOKEN_BUNDLES } = require("../../config/billingConfig");
-const { buildCheckoutUrl, buildPublicReturnUrl, createManagedOrder, getKPayConfig } = require("../../services/kpayService");
+const { buildCheckoutUrl, buildPublicReturnUrl, createManagedOrder, getKPayConfig, getManagedOrderResult } = require("../../services/kpayService");
 const { db } = require("./helpers");
+const { paymentLockId } = require("./kpayPaymentLock");
+const { processVerifiedPayment } = require("./kpayWebhookRoutes");
 
 const router = express.Router();
 const MAX_HKD_AMOUNT = 100000.00;
@@ -126,8 +128,8 @@ const createPurposePayload = ({ purpose, amount, body }) => {
   if (purpose === KPAY_PAYMENT_PURPOSES.TARGET_BUDGET_DIRECT) {
     return {
       ok: true,
-      description: `${body?.description || "Leaflet target budget payment"}`.trim(),
-      itemName: "Leaflet target budget",
+      description: `${body?.description || "Leaflet marketing payment"}`.trim(),
+      itemName: "Leaflet marketing payment",
       returnPath: resolveReturnPath(body?.returnPath, "/flyer/create/leaflet?kpayResult=success"),
       purposeMeta: {
         targetBudgetHkd: amount.amount,
@@ -137,8 +139,8 @@ const createPurposePayload = ({ purpose, amount, body }) => {
 
   return {
     ok: true,
-    description: `${body?.description || "Flyer Portal HKD credit top-up"}`.trim(),
-    itemName: "Flyer Portal HKD credit",
+    description: `${body?.description || "Flyer Portal payment request"}`.trim(),
+    itemName: "Flyer Portal HKD payment",
     returnPath: resolveReturnPath(body?.returnPath, "/wallet?kpayResult=success"),
     purposeMeta: {},
   };
@@ -200,6 +202,7 @@ router.post("/kpay/orders", async (req, res) => {
 
     const paymentOwner = isAdminUat ? `admin-uat:${userId}` : companyId;
     const paymentRef = db.collection("kpayPayments").doc(buildIdempotencyHash({ companyId: paymentOwner, idempotencyKey }));
+    const lockRef = isAdminUat ? null : db.collection("kpayPaymentLocks").doc(paymentLockId(companyId, purpose));
     const returnUrl = new URL(buildPublicReturnUrl(purposePayload.returnPath));
     returnUrl.searchParams.set("kpayPaymentId", paymentRef.id);
     const timestamp = new Date().toISOString();
@@ -229,12 +232,44 @@ router.post("/kpay/orders", async (req, res) => {
         return { created: false, payment: existing.data() || {} };
       }
 
+      if (lockRef) {
+        const lock = await transaction.get(lockRef);
+        if (lock.exists) {
+          const lockData = lock.data() || {};
+          const prior = lockData.paymentId
+            ? await transaction.get(db.collection("kpayPayments").doc(lockData.paymentId))
+            : null;
+          if (!prior?.exists || prior.data()?.status !== "PAID") {
+            return { blocked: true, payment: prior?.data() || { paymentId: lockData.paymentId, purpose } };
+          }
+        }
+        transaction.set(lockRef, { companyId, purpose, paymentId: paymentRef.id, createdAt: timestamp });
+      }
       transaction.set(paymentRef, initialPayment);
       return { created: true, payment: initialPayment };
     });
 
+    if (reservation.blocked) {
+      return res.status(409).json({
+        success: false,
+        code: "KPAY_UNRESOLVED",
+        message: "An earlier KPay payment still requires verification",
+        data: serializePayment(reservation.payment),
+      });
+    }
+
     if (!reservation.created) {
       const existingPayment = reservation.payment;
+
+      if (existingPayment.amountCents !== amount.cents ||
+          existingPayment.purpose !== purpose ||
+          existingPayment.returnPath !== purposePayload.returnPath ||
+          (existingPayment.purposeMeta?.bundleCode || "") !== (purposePayload.purposeMeta?.bundleCode || "")) {
+        return res.status(409).json({
+          success: false,
+          message: "This idempotency key belongs to a different payment",
+        });
+      }
 
       if (existingPayment.status === "PENDING" && existingPayment.managedOrderNo) {
         const checkoutUrl = buildCheckoutUrl({
@@ -248,9 +283,9 @@ router.post("/kpay/orders", async (req, res) => {
         });
       }
 
-      return res.status(409).json({
-        success: false,
-        message: "A KPay payment already exists for this idempotencyKey",
+      return res.status(202).json({
+        success: true,
+        message: "The existing KPay order requires verification",
         data: serializePayment(existingPayment),
       });
     }
@@ -265,31 +300,47 @@ router.post("/kpay/orders", async (req, res) => {
         returnUrl: returnUrl.toString(),
       });
     } catch (error) {
-      await paymentRef.update({
-        status: "CREATION_FAILED",
-        failureReason: error.message || "KPay order creation failed",
-        kpayCode: error.gatewayCode || null,
-        updatedAt: new Date().toISOString(),
+      console.error("KPay order creation outcome is uncertain:", error);
+      const current = await db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(paymentRef);
+        const existing = snapshot.data();
+        if (["PAID", "RECONCILIATION_REQUIRED", "EXPIRED", "CANCELLED"].includes(existing.status)) return existing;
+        const update = {
+          status: "CREATION_UNKNOWN",
+          failureReason: error.message || "KPay order creation outcome is uncertain",
+          kpayCode: error.gatewayCode || null,
+          updatedAt: new Date().toISOString(),
+        };
+        transaction.update(paymentRef, update);
+        return { ...existing, ...update };
       });
-      throw error;
+      return res.status(202).json({
+        success: true,
+        message: "KPay order creation requires verification",
+        data: serializePayment(current),
+      });
     }
 
-    const payment = {
-      ...initialPayment,
-      managedOrderNo: managedOrder.managedOrderNo,
-      status: "PENDING",
-      updatedAt: new Date().toISOString(),
-    };
-    await paymentRef.update({
-      managedOrderNo: payment.managedOrderNo,
-      status: payment.status,
-      updatedAt: payment.updatedAt,
+    const payment = await db.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(paymentRef);
+      const existing = snapshot.data();
+      if (["PAID", "RECONCILIATION_REQUIRED", "EXPIRED", "CANCELLED"].includes(existing.status)) return existing;
+      const update = {
+        managedOrderNo: managedOrder.managedOrderNo,
+        status: "PENDING",
+        updatedAt: new Date().toISOString(),
+      };
+      transaction.update(paymentRef, update);
+      return { ...existing, ...update };
     });
 
     return res.status(201).json({
       success: true,
       message: "KPay payment created",
-      data: { ...serializePayment(payment), checkoutUrl: managedOrder.checkoutUrl },
+      data: {
+        ...serializePayment(payment),
+        ...(payment.status === "PENDING" ? { checkoutUrl: managedOrder.checkoutUrl } : {}),
+      },
     });
   } catch (error) {
     if (error.code === "KPAY_CONFIGURATION_ERROR") {
@@ -309,34 +360,113 @@ router.post("/kpay/orders", async (req, res) => {
   }
 });
 
+const readAuthorizedPayment = async (req, res) => {
+  const companyId = `${req.user?.companyId || ""}`.trim();
+  const paymentId = `${req.params.paymentId || ""}`.trim();
+  const userId = `${req.user?.userId || ""}`.trim();
+  if (!companyId && !(req.user?.role === "super-admin" && userId)) {
+    res.status(403).json({ success: false, message: "Company wallet access is required" });
+    return null;
+  }
+  if (!/^[a-f0-9]{64}$/.test(paymentId)) {
+    res.status(400).json({ success: false, message: "Invalid payment ID" });
+    return null;
+  }
+  const ref = db.collection("kpayPayments").doc(paymentId);
+  const doc = await ref.get();
+  const payment = doc.exists ? doc.data() : null;
+  const canRead = payment?.purpose === KPAY_PAYMENT_PURPOSES.ADMIN_UAT
+    ? req.user?.role === "super-admin" && userId && payment.userId === userId
+    : companyId && payment?.companyId === companyId;
+  if (!payment || !canRead) {
+    res.status(404).json({ success: false, message: "KPay payment not found" });
+    return null;
+  }
+  return { ref, payment };
+};
+
 router.get("/kpay/orders/:paymentId", async (req, res) => {
   try {
-    const companyId = `${req.user?.companyId || ""}`.trim();
-    const paymentId = `${req.params.paymentId || ""}`.trim();
-
-    const userId = `${req.user?.userId || ""}`.trim();
-    if (!companyId && !(req.user?.role === "super-admin" && userId)) {
-      return res.status(403).json({ success: false, message: "Company wallet access is required" });
-    }
-
-    if (!/^[a-f0-9]{64}$/.test(paymentId)) {
-      return res.status(400).json({ success: false, message: "Invalid payment ID" });
-    }
-
-    const paymentDoc = await db.collection("kpayPayments").doc(paymentId).get();
-    const payment = paymentDoc.exists ? paymentDoc.data() : null;
-    const canRead = payment?.purpose === KPAY_PAYMENT_PURPOSES.ADMIN_UAT
-      ? req.user?.role === "super-admin" && userId && payment.userId === userId
-      : companyId && payment?.companyId === companyId;
-    if (!payment || !canRead) {
-      return res.status(404).json({ success: false, message: "KPay payment not found" });
-    }
-
+    const result = await readAuthorizedPayment(req, res);
+    if (!result) return;
     res.set("Cache-Control", "no-store");
-    return res.status(200).json({ success: true, data: serializePayment(payment) });
+    return res.status(200).json({ success: true, data: serializePayment(result.payment) });
   } catch (error) {
     console.error("Error retrieving KPay payment:", error);
     return res.status(500).json({ success: false, message: "Internal server error retrieving KPay payment" });
+  }
+});
+
+router.post("/kpay/orders/:paymentId/reconcile", async (req, res) => {
+  try {
+    const authorized = await readAuthorizedPayment(req, res);
+    if (!authorized) return;
+    const { ref, payment } = authorized;
+    if (!["PAID", "EXPIRED", "CANCELLED"].includes(payment.status)) {
+      const result = await getManagedOrderResult(payment.managedOutTradeNo);
+      const config = getKPayConfig();
+      const amount = normalizeAmount(result.localPayAmount ?? result.payAmount);
+      const currency = `${result.localPayCurrency || result.payCurrency || ""}`.toUpperCase();
+      if (`${result.merchantCode || ""}` !== config.merchantCode ||
+          `${result.managedOutTradeNo || ""}` !== payment.managedOutTradeNo ||
+          !result.managedOrderNo ||
+          (payment.managedOrderNo && result.managedOrderNo !== payment.managedOrderNo) ||
+          amount?.cents !== payment.amountCents || currency !== payment.currency) {
+        throw new Error("KPay order result does not match the payment");
+      }
+      const state = Number(result.managedOrderState);
+      if (state === 2) {
+        const successfulOrder = Array.isArray(result.paymentOrderList)
+          ? result.paymentOrderList.find((order) => Number(order.result) === 2) : null;
+        await processVerifiedPayment({
+          merchantCode: result.merchantCode,
+          managedOrderNo: result.managedOrderNo,
+          managedOutTradeNo: result.managedOutTradeNo,
+          localPayAmount: amount.amount,
+          localPayCurrency: currency,
+          transactionState: 2,
+          orderNo: successfulOrder?.orderNo,
+          transactionNo: successfulOrder?.transactionNo,
+          transactionFinishTime: successfulOrder?.transactionFinishTime,
+        }, "order_query");
+      } else if ([1, 3, 5].includes(state)) {
+        if ([3, 5].includes(state) && result.paymentOrderList != null &&
+            (!Array.isArray(result.paymentOrderList) ||
+             result.paymentOrderList.some((order) => ![3, 5, 6].includes(Number(order.result))))) {
+          throw new Error("KPay order result contains an unverified payment");
+        }
+        await db.runTransaction(async (transaction) => {
+          const current = (await transaction.get(ref)).data();
+          if (["PAID", "EXPIRED", "CANCELLED"].includes(current.status)) return;
+          if (current.managedOutTradeNo !== result.managedOutTradeNo ||
+              (current.managedOrderNo && current.managedOrderNo !== result.managedOrderNo) ||
+              current.amountCents !== amount.cents || current.currency !== currency) {
+            throw new Error("KPay payment changed while reconciling");
+          }
+          const lockRef = current.purpose === KPAY_PAYMENT_PURPOSES.ADMIN_UAT ? null :
+            db.collection("kpayPaymentLocks").doc(paymentLockId(current.companyId, current.purpose));
+          const lock = lockRef ? await transaction.get(lockRef) : null;
+          transaction.update(ref, {
+            managedOrderNo: result.managedOrderNo,
+            status: state === 1 ? "PENDING" : state === 3 ? "EXPIRED" : "CANCELLED",
+            failureReason: null,
+            kpayReconciliation: { managedOrderState: state, checkedAt: new Date().toISOString() },
+            updatedAt: new Date().toISOString(),
+          });
+          if (state !== 1 && lock?.exists && lock.data()?.paymentId === current.paymentId) {
+            transaction.delete(lockRef);
+          }
+        });
+      } else {
+        throw new Error(`KPay managed order state ${result.managedOrderState} requires review`);
+      }
+    }
+    const updated = await ref.get();
+    res.set("Cache-Control", "no-store");
+    return res.status(200).json({ success: true, data: serializePayment(updated.data()) });
+  } catch (error) {
+    console.error("Error reconciling KPay payment:", error);
+    return res.status(502).json({ success: false, message: "Unable to verify the payment with KPay" });
   }
 });
 

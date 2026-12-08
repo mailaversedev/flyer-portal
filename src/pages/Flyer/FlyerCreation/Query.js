@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import Step1Background from "../../../components/Flyer/Query/Step1Background";
@@ -7,14 +7,15 @@ import TargetBudget from "../../../components/Flyer/TargetBudget";
 import { validateTargetBudgetStep } from "../../../utils/FlyerValidationUtil";
 import CouponBuilder from "../../../components/Flyer/CouponBuilder";
 import { ChevronLeft } from "lucide-react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import useFlyerTopUpDraft from "../../../hooks/useFlyerTopUpDraft";
 import ApiService from "../../../services/ApiService";
 import "./Query.css";
 
-const QueryCreation = () => {
+const QueryCreation = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
   const { t } = useTranslation();
-  const [currentStep, setCurrentStep] = useState(1);
-  const [queryData, setQueryData] = useState({
+  const [currentStep, setCurrentStep] = useState(topUpDraft?.currentStep || 1);
+  const [queryData, setQueryData] = useState(topUpDraft?.queryData || {
     // Step 1 - Background data
     coverPhoto: null,
     adCategory: "",
@@ -38,6 +39,10 @@ const QueryCreation = () => {
   });
   const [loading, setLoading] = useState("");
   const navigate = useNavigate();
+  const location = useLocation();
+  const [draftId, setDraftId] = useState(topUpDraftId);
+  const draft = useMemo(() => ({ queryData, currentStep }), [queryData, currentStep]);
+  const finishDraft = useFlyerTopUpDraft(location.pathname, draftId, draft, t);
 
   const ensureTargetBudgetValid = () => {
     const validation = validateTargetBudgetStep({
@@ -115,6 +120,12 @@ const QueryCreation = () => {
       });
 
       if (response.success) {
+        try {
+          await finishDraft();
+        } catch (error) {
+          console.error("Could not clear the completed flyer draft:", error);
+          toast.error(t("kpayPayment.draftCleanupError"));
+        }
         console.log("Query flyer created successfully:", response);
         // Navigate to a success page or back to flyer list
         navigate("/flyer", {
@@ -191,7 +202,8 @@ const QueryCreation = () => {
             <Step2Survey data={queryData} onUpdate={updateQueryData} />
           )}
           {currentStep === 3 && (
-            <TargetBudget data={queryData} onUpdate={updateQueryData} />
+            <TargetBudget data={queryData} onUpdate={updateQueryData}
+              topUpDraft={draft} topUpDraftId={draftId} onTopUpDraftSaved={setDraftId} topUpPaymentId={topUpPaymentId} />
           )}
           {currentStep === 4 && (
             <CouponBuilder data={queryData} onUpdate={updateQueryData} />

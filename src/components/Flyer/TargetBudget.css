@@ -183,6 +183,12 @@
   margin-bottom: 8px;
 }
 
+.budget-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .wallet-balance-display {
   margin-bottom: 12px;
   font-size: 14px;

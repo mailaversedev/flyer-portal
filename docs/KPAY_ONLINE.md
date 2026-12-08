@@ -15,7 +15,7 @@ Set the variables shown in [.env.example](../.env.example) in the web server's e
 - `KPAY_MERCHANT_CODE`, `KPAY_PRIVATE_KEY`, and `KPAY_PLATFORM_PUBLIC_KEY` come from KPay's Online Integration email. Set only the base64-encoded DER body of the keys—exclude PEM `-----BEGIN/END-----` lines. `KPAY_PRIVATE_KEY` must be PKCS#8 DER; `KPAY_PLATFORM_PUBLIC_KEY` must be SPKI DER. PEM-wrapped values are not accepted.
 - `KPAY_APP_ID` is required only for KPay service-provider mode. Leave it blank for merchant mode.
 - UAT defaults to `https://payment.uat.kpay-group.com`; set `KPAY_API_BASE_URL=https://payment.kpay-group.com` only for the KPay production environment.
-- The app's public HTTPS origin is required. Set `KPAY_PUBLIC_BASE_URL=https://<your-app-domain>`, or enable Heroku runtime dyno metadata to provide `HEROKU_APP_DEFAULT_DOMAIN_NAME`. There are no separate notify/return URL settings: KPay URLs are always derived on this host as `/api/payment/kpay/notify` and `/wallet`.
+- The app's public HTTPS origin is required. Set `KPAY_PUBLIC_BASE_URL=https://<your-app-domain>`, or enable Heroku runtime dyno metadata to provide `HEROKU_APP_DEFAULT_DOMAIN_NAME`. The webhook is `/api/payment/kpay/notify` on that host. Checkout returns to the supplied portal path (by default `/wallet`).
 - Give KPay the web server's outbound IP for their UAT/production allow list.
 - For WeChat H5 testing, KPay may require the return URL domain to match the order URL domain; use the domain KPay directs for that test case.
 
@@ -40,7 +40,7 @@ Request body:
 }
 ```
 
-`amount` is HKD and must have no more than two decimal places. Re-use the same `idempotencyKey` after a client retry; while the order is pending the endpoint returns the same KPay order with a freshly signed checkout URL.
+`amount` is HKD and must have no more than two decimal places. Re-use the same `idempotencyKey` with the same amount, purpose and return path after a client retry; while the order is pending the endpoint returns the same KPay order with a freshly signed checkout URL. A different payload with the same key is rejected.
 
 Successful response:
 
@@ -58,11 +58,17 @@ Successful response:
 
 Redirect the browser to `checkoutUrl`. The URL contains a short-lived KPay signature and must not be modified.
 
+If creation is still in progress or its outcome is uncertain, the server responds with HTTP `202` and the existing payment ID, without a checkout URL. Do not submit a new payment merely because this response or the client request timed out. A company can have only one unresolved order per payment purpose, including across tabs and devices. A different attempt receives HTTP `409`, code `KPAY_UNRESOLVED`, and the earlier payment reference.
+
+**Flyer and wallet top-ups:** The credit request modal creates a `wallet_topup` order for the amount entered, independent of the flyer budget. Bank transfer and FPS still require receipts. Before creating a flyer checkout, the portal saves the current step, form data and local images in browser storage, tied to the originating route and checkout attempt. Return in the same browser tab and on the same origin to resume the draft. Closing the modal does not cancel payment or discard the draft. The draft remains available after payment and is updated while the user continues editing; it is removed after successful flyer creation. The portal polls the order and refreshes the wallet only after the backend reports `PAID`; a browser return alone is not confirmation. Returning does not submit the flyer or advance the wizard.
+
 ### Read locally processed payment status
 
 `GET /api/payment/kpay/orders/:paymentId`
 
-The response status is `CREATING`, `PENDING`, `PAID`, `FAILED`, or `CREATION_FAILED`. `PAID` means the signed KPay webhook passed validation and the wallet credit transaction was committed.
+The response status includes `CREATING`, `PENDING`, `CREATION_UNKNOWN`, `RECONCILIATION_REQUIRED`, `EXPIRED`, `CANCELLED`, or `PAID`. Older records may also have `FAILED` or `CREATION_FAILED`; these are treated as unresolved because they do not prove the KPay order is final. `PAID` means a signed KPay webhook or authenticated KPay order query confirmed payment and the wallet credit transaction was committed.
+
+`POST /api/payment/kpay/orders/:paymentId/reconcile` queries KPay by merchant order number, validates the merchant, order, amount and currency, and processes a paid result transactionally. A confirmed expired or closed managed order releases its matching lock only if any returned payment orders have a documented unsuccessful, revoked or closed result. The portal reconciles on the initial check and periodically while polling. Query errors and inconsistent results remain unresolved and are shown as errors; they never release the lock.
 
 ### KPay webhook
 
@@ -70,7 +76,9 @@ The response status is `CREATING`, `PENDING`, `PAID`, `FAILED`, or `CREATION_FAI
 
 This endpoint is public by design, but it verifies KPay's `K-Signature`, merchant code, app ID, timestamp, managed order number, currency, and amount before accepting a payment. Do not place authentication middleware, a redirect, or a body-rewriting proxy in front of it. It returns an empty HTTP `200` only after processing a valid callback.
 
-The webhook is idempotent: duplicate KPay callbacks do not create more than one HKD wallet credit. Failed or unavailable callbacks are retried by KPay; monitor `PENDING` records and reconcile any that remain pending using KPay's managed-order result API as required by KPay's certification checklist.
+The webhook and reconciliation are idempotent: duplicate notifications or queries do not create more than one wallet credit. Non-success callbacks are marked `RECONCILIATION_REQUIRED` until the managed-order result is checked. KPay's managed-order documentation describes pending (1), paid (2), expired (3), refunded (4), and closed (5); one managed order can contain multiple payment orders. Lock release for expired or closed results relies on the merchant's confirmation that KPay cannot subsequently complete an in-flight payment after either state, even when the optional payment-order list is absent. Verify this guarantee with KPay before deployment.
+
+Unrecognized states, refunded orders, missing or mismatched amounts, provider errors, and inconsistent payment-order lists remain unresolved and may block another checkout of the same purpose; contact KPay and engineering to investigate. Never remove a lock or create another order solely because a client timed out or closed the modal.
 
 ## UAT checklist
 

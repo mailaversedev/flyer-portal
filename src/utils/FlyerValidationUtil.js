@@ -14,8 +14,6 @@ export const validateTargetBudgetStep = ({
     targetedGroup:
       data?.targetBudget?.targetedGroup || data?.targetedGroup || "",
     budget: data?.targetBudget?.budget || data?.budget || DEFAULT_BUDGET,
-    paymentMethod:
-      data?.targetBudget?.paymentMethod || data?.paymentMethod || "",
     noReward: Boolean(data?.targetBudget?.noReward || data?.noReward),
   };
 
@@ -31,9 +29,6 @@ export const validateTargetBudgetStep = ({
   }
 
   if (!formData.noReward) {
-    if (!formData.paymentMethod.trim()) {
-      missingFields.push(t("targetBudget.payment"));
-    }
     if (!formData.budget || formData.budget < MIN_BUDGET) {
       missingFields.push(t("targetBudget.budgetHkd"));
     }

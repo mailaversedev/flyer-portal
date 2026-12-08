@@ -1,11 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 
 import ApiService from "../../services/ApiService";
-import useKpayPayment, { rememberKpayPayment } from "../../hooks/useKpayPayment";
+import { createKpayCheckout } from "../../services/KpayCheckout";
+import useKpayPayment from "../../hooks/useKpayPayment";
 import KpayPaymentStatus from "../../components/Payment/KpayPaymentStatus";
 import CreditRequestModal from "./CreditRequestModal";
+import { getTopUpReturnId } from "../../utils/FlyerTopUpDraft";
+import { readTopUpAttempt } from "../../utils/KpayTopUpAttempt";
 import "./WalletPage.css";
 
 const formatDate = (value) => {
@@ -31,25 +34,35 @@ const WalletPage = () => {
   const [feedback, setFeedback] = useState(null);
   const [purchasingBundleCode, setPurchasingBundleCode] = useState("");
   const [creatingBundleKpayCode, setCreatingBundleKpayCode] = useState("");
-  const [showCreditModal, setShowCreditModal] = useState(false);
+  const [topUpPaymentId, setTopUpPaymentId] = useState(() => getTopUpReturnId(window.location.search));
+  const [showCreditModal, setShowCreditModal] = useState(Boolean(topUpPaymentId));
+  const walletRequest = useRef(0);
 
-  const loadWallet = useCallback(async () => {
+  const loadWallet = useCallback(async (options = {}) => {
+    const request = ++walletRequest.current;
     try {
       setLoading(true);
       setError("");
 
       const [walletResponse, transactionsResponse] = await Promise.all([
-        ApiService.getCompanyWallet(),
-        ApiService.getWalletTransactions(20, 0),
+        ApiService.getCompanyWallet(options),
+        ApiService.getWalletTransactions(20, 0, null, options),
       ]);
 
-      setWallet(walletResponse.success ? walletResponse.data : null);
-      setTransactions(transactionsResponse.success ? transactionsResponse.data : []);
+      if (options.signal?.aborted || !walletResponse.success || !walletResponse.data || !transactionsResponse.success) {
+        throw new Error(t("walletPage.loadError"));
+      }
+      if (request === walletRequest.current) {
+        setWallet(walletResponse.data);
+        setTransactions(transactionsResponse.data);
+      }
+      return request === walletRequest.current;
     } catch (loadError) {
       console.error("Failed to load wallet page", loadError);
-      setError(t("walletPage.loadError"));
+      if (!options.signal?.aborted && request === walletRequest.current) setError(t("walletPage.loadError"));
+      return false;
     } finally {
-      setLoading(false);
+      if (request === walletRequest.current) setLoading(false);
     }
   }, [t]);
 
@@ -59,8 +72,11 @@ const WalletPage = () => {
 
   const payment = useKpayPayment({
     purpose: "bundle_purchase",
-    onPaid: async (confirmedPayment) => {
-      await loadWallet();
+    enabled: !topUpPaymentId,
+    onPaid: async (confirmedPayment, options) => {
+      if (!await loadWallet(options) || options.signal.aborted) throw new Error(t("walletPage.loadError"));
+      sessionStorage.removeItem("kpayBundleAttempt");
+      setBundleAttempt(null);
       const message = t("walletPage.kpayBundleSuccess", {
         bundle: confirmedPayment.purposeMeta?.bundleTitle || t("walletPage.bundleFallbackName"),
       });
@@ -69,6 +85,19 @@ const WalletPage = () => {
     },
   });
   const paymentUnresolved = !["idle", "paid"].includes(payment.status);
+  const [bundleAttempt, setBundleAttempt] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem("kpayBundleAttempt");
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      if (!saved?.key || !saved?.companyId || !saved?.bundleCode) throw new Error("Invalid bundle attempt");
+      return saved;
+    } catch (error) {
+      console.error("Could not read the saved bundle payment:", error);
+      return { invalid: true };
+    }
+  });
+  const topUpUnresolved = Boolean(readTopUpAttempt() || getTopUpReturnId(window.location.search));
 
   useEffect(() => {
     if (!feedback) {
@@ -131,31 +160,61 @@ const WalletPage = () => {
   };
 
   const handlePurchaseBundleByCard = async (bundle) => {
+    let current = bundleAttempt;
     try {
       setCreatingBundleKpayCode(bundle.code);
       setFeedback(null);
 
-      const response = await ApiService.createKpayOrder({
+      const storedUser = JSON.parse(localStorage.getItem("user") || "null");
+      const companyId = storedUser?.companyId || ApiService.getCurrentCompany()?.id;
+      if (!companyId) throw new Error(t("kpayPayment.companyRequired"));
+      if (current?.invalid || (current && (current.companyId !== companyId || current.bundleCode !== bundle.code))) {
+        throw new Error(t("kpayPayment.companyMismatch"));
+      }
+      if (!current) {
+        current = {
+          key: window.crypto?.randomUUID?.() || `bundle-${bundle.code}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          companyId,
+          bundleCode: bundle.code,
+          amount: Number(bundle.priceHkd),
+          language,
+        };
+        sessionStorage.setItem("kpayBundleAttempt", JSON.stringify(current));
+        setBundleAttempt(current);
+      }
+      const response = await createKpayCheckout({
         purpose: "bundle_purchase",
-        bundleCode: bundle.code,
-        amount: Number(bundle.priceHkd),
-        idempotencyKey:
-          window.crypto?.randomUUID?.() ||
-          `bundle-${bundle.code}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        bundleCode: current.bundleCode,
+        amount: current.amount,
+        idempotencyKey: current.key,
         description: `${bundle.title} bundle purchase`,
-        language,
+        language: current.language,
         returnPath: `/wallet?kpayResult=success&kpayPurpose=bundle_purchase&bundleCode=${encodeURIComponent(bundle.code)}`,
       });
       const checkoutUrl = response?.data?.checkoutUrl;
 
-      if (!response?.success || !checkoutUrl) {
+      if (!response?.success || !response.data?.paymentId) {
         throw new Error(response?.message || t("walletPage.kpayBundleError"));
       }
 
-      rememberKpayPayment("bundle_purchase", response.data.paymentId);
-      window.location.assign(checkoutUrl);
+      const updated = {
+        ...current,
+        paymentId: response.data.paymentId,
+        checkoutStarted: response.data.status === "PENDING" && Boolean(checkoutUrl),
+      };
+      sessionStorage.setItem("kpayBundleAttempt", JSON.stringify(updated));
+      setBundleAttempt(updated);
+      payment.track(updated.paymentId);
+      if (response.data.status === "PENDING" && checkoutUrl) window.location.assign(checkoutUrl);
+      else setCreatingBundleKpayCode("");
     } catch (orderError) {
       console.error("Failed to create KPay bundle payment", orderError);
+      if (orderError.code === "KPAY_UNRESOLVED" && orderError.data?.paymentId && current) {
+        const previous = { ...current, paymentId: orderError.data.paymentId, checkoutStarted: true };
+        sessionStorage.setItem("kpayBundleAttempt", JSON.stringify(previous));
+        setBundleAttempt(previous);
+        payment.track(previous.paymentId);
+      }
       setFeedback({
         type: "error",
         message: orderError.message || t("walletPage.kpayBundleError"),
@@ -193,7 +252,29 @@ const WalletPage = () => {
         <div className={`wallet-page-feedback ${feedback.type}`}>{feedback.message}</div>
       ) : null}
 
-      <KpayPaymentStatus {...payment} />
+      {topUpUnresolved && !showCreditModal && (
+        <div className="wallet-page-panel" role="status">
+          <p>{t("kpayPayment.unresolved")}</p>
+          <button type="button" className="nav-button" onClick={() => setShowCreditModal(true)}>{t("kpayPayment.resume")}</button>
+        </div>
+      )}
+      {bundleAttempt && !payment.paymentId && (
+        <div className="wallet-page-panel" role="status">{t("kpayPayment.creationUncertain")}</div>
+      )}
+      <KpayPaymentStatus {...payment} dismiss={() => {
+        if (bundleAttempt?.paymentId === payment.paymentId) {
+          sessionStorage.removeItem("kpayBundleAttempt");
+          setBundleAttempt(null);
+        }
+        payment.dismiss();
+      }} />
+      {bundleAttempt && !bundleAttempt.checkoutStarted && payment.paymentId && payment.status !== "failed" &&
+        bundles.find((bundle) => bundle.code === bundleAttempt.bundleCode) && (
+          <button type="button" className="nav-button" disabled={Boolean(creatingBundleKpayCode)}
+            onClick={() => handlePurchaseBundleByCard(bundles.find((bundle) => bundle.code === bundleAttempt.bundleCode))}>
+            {t("kpayPayment.retryCreation")}
+          </button>
+        )}
 
       {loading ? (
         <div className="wallet-page-panel">{t("walletPage.loading")}</div>
@@ -290,6 +371,8 @@ const WalletPage = () => {
                       onClick={() => handlePurchaseBundle(bundle)}
                       disabled={
                         paymentUnresolved ||
+                        topUpUnresolved ||
+                        Boolean(bundleAttempt) ||
                         purchasingBundleCode === bundle.code ||
                         creatingBundleKpayCode === bundle.code ||
                         availableCreditBalanceHkd < Number(bundle.priceHkd)
@@ -305,6 +388,9 @@ const WalletPage = () => {
                       onClick={() => handlePurchaseBundleByCard(bundle)}
                       disabled={
                         paymentUnresolved ||
+                        topUpUnresolved ||
+                        Boolean(bundleAttempt && (bundleAttempt.invalid || bundleAttempt.bundleCode !== bundle.code)) ||
+                        Boolean(creatingBundleKpayCode) ||
                         purchasingBundleCode === bundle.code ||
                         creatingBundleKpayCode === bundle.code
                       }
@@ -328,7 +414,14 @@ const WalletPage = () => {
 
       {showCreditModal && (
         <CreditRequestModal
-          onClose={() => setShowCreditModal(false)}
+          paymentId={topUpPaymentId}
+          onPaid={async (_payment, options) => {
+            if (!await loadWallet(options) || options.signal.aborted) throw new Error(t("walletPage.loadError"));
+          }}
+          onClose={() => {
+            setShowCreditModal(false);
+            if (!readTopUpAttempt() && !getTopUpReturnId(window.location.search)) setTopUpPaymentId(null);
+          }}
           onSuccess={handleCreditRequestSuccess}
         />
       )}

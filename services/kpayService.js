@@ -285,6 +285,23 @@ const createManagedOrder = async ({ managedOutTradeNo, amount, orderRemark, item
   };
 };
 
+const getManagedOrderResult = async (managedOutTradeNo) => {
+  const config = getKPayConfig();
+  const path = `/v1/managed/order/result?${new URLSearchParams({ managedOutTradeNo })}`;
+  const response = await fetch(`${config.apiBaseUrl}${path}`, {
+    method: "GET",
+    headers: buildSignedHeaders({ method: "GET", pathWithQuery: path, body: "", config }),
+    signal: AbortSignal.timeout(7000),
+  });
+  const result = await response.json();
+  if (!response.ok || `${result.code}` !== "10000" || !result.data) {
+    const error = new Error(result.message || "Unable to query KPay order");
+    error.code = "KPAY_GATEWAY_ERROR";
+    throw error;
+  }
+  return result.data;
+};
+
 const getHeader = (headers, name) => `${headers[name] || ""}`.trim();
 
 const verifyWebhook = ({ headers, rawBody, callbackPath }) => {
@@ -335,6 +352,7 @@ module.exports = {
   buildCheckoutUrl,
   buildSignatureText,
   createManagedOrder,
+  getManagedOrderResult,
   getKPayConfig,
   verifyWebhook,
 };

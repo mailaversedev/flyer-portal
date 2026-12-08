@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 
@@ -13,6 +13,7 @@ import "./StaffLogin.css";
 const StaffLogin = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -38,7 +39,16 @@ const StaffLogin = () => {
         localStorage.setItem("company", JSON.stringify(response.data.company));
         ApiService.setCurrentCompany(response.data.company);
       }
-      navigate("/dashboard");
+      const from = location.state?.from;
+      const returnTo = from?.pathname
+        ? `${from.pathname}${from.search || ""}${from.hash || ""}`
+        : new URLSearchParams(location.search).get("returnTo");
+      const safeReturn = returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//") &&
+        !returnTo.includes("\\") && new URL(returnTo, window.location.origin).origin === window.location.origin;
+      navigate(safeReturn ? returnTo : "/dashboard", {
+        replace: true,
+        ...(safeReturn && from?.state ? { state: from.state } : {}),
+      });
     } catch (error) {
       toast.error(error.message || "An error occurred");
     } finally {

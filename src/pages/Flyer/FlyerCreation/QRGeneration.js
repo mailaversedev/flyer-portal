@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,7 @@ import QRCodeModal from "../../../components/Flyer/QR/QRCodeModal";
 import { validateTargetBudgetStep } from "../../../utils/FlyerValidationUtil";
 import CouponBuilder from "../../../components/Flyer/CouponBuilder";
 import { uploadFlyerCoupons } from "../../../utils/FlyerCouponUpload";
+import useFlyerTopUpDraft from "../../../hooks/useFlyerTopUpDraft";
 import ApiService from "../../../services/ApiService";
 import { isSuperAdmin } from "../../../utils/AuthUtil";
 import { createCreativeDefaults, getCreativeValidationErrors, getFlyerGenerationTokenCost, mergeFlyerContent, withoutCreativeFiles } from "../../../utils/FlyerContentUtil";
@@ -48,25 +49,29 @@ const buildQrEditPayload = (data) => ({
   scheduledAt: data.scheduledAt || data.targetBudget?.scheduledAt || null,
 });
 
-const QRGeneration = () => {
+const QRGeneration = ({ topUpDraft, topUpDraftId, topUpPaymentId }) => {
   const { t } = useTranslation();
   const { flyerId } = useParams();
   const location = useLocation();
   const isEditMode = Boolean(flyerId);
   const isSuperAdminUser = isSuperAdmin();
   const editReturnPath = isSuperAdminUser && location.state?.fromPlatformAdmin ? "/platform-admin" : "/dashboard";
-  const [currentStep, setCurrentStep] = useState(1);
+  const [currentStep, setCurrentStep] = useState(topUpDraft?.currentStep || 1);
   const [showQRModal, setShowQRModal] = useState(false);
   const [errors, setErrors] = useState({});
-  const [qrData, setQrData] = useState(DEFAULT_QR_DATA);
+  const [qrData, setQrData] = useState(topUpDraft?.qrData || DEFAULT_QR_DATA);
   const [loading, setLoading] = useState("");
   const [isFetching, setIsFetching] = useState(isEditMode);
   const [loadedFlyerId, setLoadedFlyerId] = useState(null);
   const [uploadedFile] = useState(
-    () => (!isEditMode ? location.state?.uploadedFile || null : null),
+    () => (!isEditMode ? topUpDraft?.uploadedFile || location.state?.uploadedFile || null : null),
   );
-  const [history, setHistory] = useState([]);
-  const [isFreeAttempt, setIsFreeAttempt] = useState(false);
+  const [history, setHistory] = useState(topUpDraft?.history || []);
+  const [isFreeAttempt, setIsFreeAttempt] = useState(topUpDraft?.isFreeAttempt || false);
+  const [draftId, setDraftId] = useState(topUpDraftId);
+  const draft = useMemo(() => ({ qrData, currentStep, history, isFreeAttempt, uploadedFile }),
+    [qrData, currentStep, history, isFreeAttempt, uploadedFile]);
+  const finishDraft = useFlyerTopUpDraft(location.pathname, draftId, draft, t);
   const navigate = useNavigate();
   const step1Ref = useRef(null);
 
@@ -274,6 +279,12 @@ const QRGeneration = () => {
       });
 
       if (response.success) {
+        try {
+          await finishDraft();
+        } catch (error) {
+          console.error("Could not clear the completed flyer draft:", error);
+          toast.error(t("kpayPayment.draftCleanupError"));
+        }
         navigate("/flyer", {
           state: {
             success: true,
@@ -376,7 +387,8 @@ const QRGeneration = () => {
               ))}
 
               {!isEditMode && currentStep === 2 && (
-                <TargetBudget data={qrData} onUpdate={updateQrData} history={history} isFreeAttempt={isFreeAttempt} />
+                <TargetBudget data={qrData} onUpdate={updateQrData} history={history} isFreeAttempt={isFreeAttempt}
+                  topUpDraft={draft} topUpDraftId={draftId} onTopUpDraftSaved={setDraftId} topUpPaymentId={topUpPaymentId} />
               )}
 
               {!isEditMode && currentStep === 3 && (

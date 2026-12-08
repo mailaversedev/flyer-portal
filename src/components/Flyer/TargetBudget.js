@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import ApiService from "../../services/ApiService";
+import { toast } from "react-toastify";
+import CreditRequestModal from "../../pages/Wallet/CreditRequestModal";
 import { isSuperAdmin } from "../../utils/AuthUtil";
 import {
   MIN_BUDGET,
@@ -15,6 +17,8 @@ import {
 import FlyerPreview from "./FlyerPreview";
 import eventUtils from "../../utils/EventCreationUtil";
 import { ALL_DISTRICTS } from "../../utils/DistrictTargeting";
+import { getTopUpReturnId } from "../../utils/FlyerTopUpDraft";
+import { readTopUpAttempt } from "../../utils/KpayTopUpAttempt";
 
 import "./TargetBudget.css";
 
@@ -39,6 +43,12 @@ const TargetBudget = ({
   isSuperAdminUser = false,
   merchantOptions = [],
   isEvent = false,
+  onTopUp,
+  walletSummary,
+  topUpDraft,
+  topUpDraftId,
+  onTopUpDraftSaved,
+  topUpPaymentId,
 }) => {
   const { t, i18n } = useTranslation();
   const showNoRewardOption = isSuperAdmin();
@@ -51,8 +61,6 @@ const TargetBudget = ({
     aiTargeted: data?.targetBudget?.aiTargeted || data?.aiTargeted || false,
     noSpecific: data?.targetBudget?.noSpecific || data?.noSpecific || false,
     budget: data?.targetBudget?.budget || data?.budget || DEFAULT_BUDGET,
-    paymentMethod:
-      data?.targetBudget?.paymentMethod || data?.paymentMethod || "",
     noReward: isEvent ? data?.eventRewardsEnabled !== true : Boolean(data?.targetBudget?.noReward || data?.noReward),
     scheduledAt:
       data?.targetBudget?.scheduledAt || data?.scheduledAt || "",
@@ -62,7 +70,10 @@ const TargetBudget = ({
   const [buildingOptions, setBuildingOptions] = useState([]);
   const [isLoadingBuildings, setIsLoadingBuildings] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(0);
-  const [wallet, setWallet] = useState(null);
+  const [localWallet, setWallet] = useState(null);
+  const [showCreditModal, setShowCreditModal] = useState(() => Boolean(topUpPaymentId &&
+    getTopUpReturnId(window.location.search) === topUpPaymentId));
+  const wallet = walletSummary === undefined ? localWallet : walletSummary;
 
   const companyNature =
     data?.companyNature || ApiService.getCurrentCompany()?.nature || getStoredCompanyNature();
@@ -89,22 +100,24 @@ const TargetBudget = ({
 
   // Fetch wallet on mount
   useEffect(() => {
-    if (showNoRewardOption) {
+    if (showNoRewardOption || walletSummary !== undefined) {
       return undefined;
     }
 
+    let active = true;
     const fetchWallet = async () => {
       try {
         const res = await ApiService.getCompanyWallet();
-        if (res.success && res.data) {
-          setWallet(res.data);
+        if (active && res.success && res.data) {
+          setWallet((current) => current || res.data);
         }
       } catch (error) {
         console.error("Failed to load company wallet", error);
       }
     };
     fetchWallet();
-  }, [showNoRewardOption]);
+    return () => { active = false; };
+  }, [showNoRewardOption, walletSummary]);
 
   // Fetch all buildings automatically when district changes
   useEffect(() => {
@@ -520,7 +533,20 @@ const TargetBudget = ({
 
           {!formData.noReward && (
             <div className="form-group">
-              <label className="form-label">{t("targetBudget.budgetHkd")}</label>
+              <div className="budget-heading">
+                <label className="form-label" htmlFor="flyer-budget">{t("targetBudget.budgetHkd")}</label>
+                {!showNoRewardOption && (onTopUp || topUpDraft) && (
+                  <button type="button" className="wallet-request-credit-btn" onClick={onTopUp || (() => setShowCreditModal(true))}>
+                    {t("targetBudget.topUp")}
+                  </button>
+                )}
+              </div>
+              {!showCreditModal && !onTopUp && readTopUpAttempt() && (
+                <div role="status">
+                  <p>{t("kpayPayment.unresolved")}</p>
+                  <button type="button" className="nav-button" onClick={() => setShowCreditModal(true)}>{t("kpayPayment.resume")}</button>
+                </div>
+              )}
               
               {wallet && (
                 <div className="wallet-balance-display">
@@ -532,6 +558,7 @@ const TargetBudget = ({
               <div className="budget-slider-container">
                 <input
                   type="range"
+                  id="flyer-budget"
                   min={MIN_BUDGET}
                   max={MAX_BUDGET}
                   step="100"
@@ -559,91 +586,6 @@ const TargetBudget = ({
             </div>
           )}
 
-          {!formData.noReward && !isEvent && (
-            <div className="form-group">
-              <label className="form-label">{t("targetBudget.payment")}</label>
-              <div className="payment-options">
-                <label
-                  className="checkbox-label"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    flexDirection: "row",
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name="payment"
-                    value="credit-card"
-                    checked={formData.paymentMethod === "credit-card"}
-                    onChange={(e) =>
-                      handleInputChange("paymentMethod", e.target.value)
-                    }
-                    style={{ width: "auto", marginRight: "8px" }}
-                    required
-                  />
-                  <span className="checkbox-text">
-                    {t("targetBudget.creditCard")}
-                  </span>
-                </label>
-
-                <label
-                  className="checkbox-label"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    flexDirection: "row",
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name="payment"
-                    value="bank-transfer"
-                    checked={formData.paymentMethod === "bank-transfer"}
-                    onChange={(e) =>
-                      handleInputChange("paymentMethod", e.target.value)
-                    }
-                    style={{ width: "auto", marginRight: "8px" }}
-                    required
-                  />
-                  <span className="checkbox-text">{t("targetBudget.bankTransfer")}</span>
-                </label>
-
-                <label
-                  className="checkbox-label"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    flexDirection: "row",
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name="payment"
-                    value="fps"
-                    checked={formData.paymentMethod === "fps"}
-                    onChange={(e) =>
-                      handleInputChange("paymentMethod", e.target.value)
-                    }
-                    style={{ width: "auto", marginRight: "8px" }}
-                    required
-                  />
-                  <span className="checkbox-text">{t("targetBudget.fps")}</span>
-                </label>
-              </div>
-              {formData.paymentMethod === "credit-card" ? (
-                <div
-                  style={{
-                    fontSize: "12px",
-                    color: "#64748b",
-                    marginTop: "8px",
-                  }}
-                >
-                  {t("targetBudget.creditCardKpayHint")}
-                </div>
-              ) : null}
-            </div>
-          )}
         </div>
 
         {/* Right Side - Flyer Preview */}
@@ -655,6 +597,24 @@ const TargetBudget = ({
           t={t}
         />
       </div>
+      {showCreditModal && (
+        <CreditRequestModal
+          paymentId={topUpPaymentId}
+          draft={topUpDraft}
+          draftId={topUpDraftId}
+          onDraftSaved={onTopUpDraftSaved}
+          onClose={() => setShowCreditModal(false)}
+          onSuccess={() => {
+            setShowCreditModal(false);
+            toast.success(t("walletPage.creditRequestSubmitted"));
+          }}
+          onPaid={async (_payment, options) => {
+            const response = await ApiService.getCompanyWallet(options);
+            if (options.signal.aborted || !response.success || !response.data) throw new Error("Unable to refresh wallet");
+            setWallet(response.data);
+          }}
+        />
+      )}
     </div>
   );
 };

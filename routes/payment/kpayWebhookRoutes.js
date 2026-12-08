@@ -4,6 +4,7 @@ const { TOKEN_BUNDLES } = require("../../config/billingConfig");
 const { createCompanyWalletTransaction, ensureCompanyWalletInTransaction } = require("../../services/companyWalletService");
 const { getKPayConfig, verifyWebhook } = require("../../services/kpayService");
 const { db } = require("./helpers");
+const { paymentLockId } = require("./kpayPaymentLock");
 
 const router = express.Router();
 const CALLBACK_PATH = "/api/payment/kpay/notify";
@@ -29,16 +30,8 @@ const getReportedCurrency = (payload) => `${payload.localPayCurrency || payload.
 
 const roundToMoney = (value) => Math.round(Number(value) * 100) / 100;
 
-router.post("/notify", async (req, res) => {
-  const rawBody = req.rawBody || "";
-
-  try {
-    if (!verifyWebhook({ headers: req.headers, rawBody, callbackPath: CALLBACK_PATH })) {
-      return res.status(401).json({ success: false, message: "Invalid KPay webhook signature" });
-    }
-
-    const payload = req.body || {};
-  const config = getKPayConfig();
+const processVerifiedPayment = async (payload, source = "webhook") => {
+    const config = getKPayConfig();
     const managedOrderNo = `${payload.managedOrderNo || ""}`.trim();
     const managedOutTradeNo = `${payload.managedMerchantOrderNo || payload.managedOutTradeNo || ""}`.trim();
     const reportedAmountCents = toCents(getReportedAmount(payload));
@@ -51,17 +44,24 @@ router.post("/notify", async (req, res) => {
       reportedAmountCents === null ||
       reportedCurrency !== "HKD"
     ) {
-      return res.status(400).json({ success: false, message: "Invalid KPay payment notification" });
+      throw new Error("__INVALID_NOTIFICATION__");
     }
 
-    const paymentQuery = await db
+    let paymentQuery = await db
       .collection("kpayPayments")
       .where("managedOrderNo", "==", managedOrderNo)
       .limit(1)
       .get();
 
     if (paymentQuery.empty) {
-      return res.status(404).json({ success: false, message: "KPay payment not found" });
+      paymentQuery = await db.collection("kpayPayments")
+        .where("managedOutTradeNo", "==", managedOutTradeNo)
+        .limit(1)
+        .get();
+    }
+
+    if (paymentQuery.empty) {
+      throw new Error("__PAYMENT_NOT_FOUND__");
     }
 
     const paymentRef = paymentQuery.docs[0].ref;
@@ -76,7 +76,7 @@ router.post("/notify", async (req, res) => {
 
       const payment = paymentSnapshot.data() || {};
       if (
-        payment.managedOrderNo !== managedOrderNo ||
+        (payment.managedOrderNo && payment.managedOrderNo !== managedOrderNo) ||
         payment.managedOutTradeNo !== managedOutTradeNo ||
         payment.amountCents !== reportedAmountCents ||
         payment.currency !== reportedCurrency
@@ -87,8 +87,12 @@ router.post("/notify", async (req, res) => {
       if (payment.status === "PAID") {
         return;
       }
+      if (["EXPIRED", "CANCELLED"].includes(payment.status) && callbackState !== 2) {
+        return;
+      }
 
       const callbackData = {
+        source,
         eventType: `${payload.eventType || ""}`,
         orderNo: `${payload.orderNo || ""}`,
         transactionNo: `${payload.transactionNo || ""}`,
@@ -98,9 +102,11 @@ router.post("/notify", async (req, res) => {
       };
 
       if (callbackState !== 2) {
+        console.warn("KPay callback requires reconciliation:", managedOutTradeNo, callbackState);
         transaction.update(paymentRef, {
-          status: "FAILED",
-          failureReason: callbackData.transactionStateDesc || "KPay reported an unsuccessful payment",
+          managedOrderNo,
+          status: "RECONCILIATION_REQUIRED",
+          failureReason: callbackData.transactionStateDesc || "KPay payment status requires verification",
           kpayCallback: callbackData,
           updatedAt: timestamp,
         });
@@ -110,6 +116,7 @@ router.post("/notify", async (req, res) => {
       const purpose = `${payment.purpose || KPAY_PAYMENT_PURPOSES.WALLET_TOP_UP}`.trim();
       if (purpose === KPAY_PAYMENT_PURPOSES.ADMIN_UAT) {
         transaction.update(paymentRef, {
+          managedOrderNo,
           status: "PAID",
           paidAt: timestamp,
           failureReason: null,
@@ -118,6 +125,8 @@ router.post("/notify", async (req, res) => {
         });
         return;
       }
+      const lockRef = db.collection("kpayPaymentLocks").doc(paymentLockId(payment.companyId, purpose));
+      const lockSnapshot = await transaction.get(lockRef);
       const purposeMeta = payment.purposeMeta || {};
       const wallet = await ensureCompanyWalletInTransaction({
         transaction,
@@ -223,13 +232,28 @@ router.post("/notify", async (req, res) => {
         });
       }
       transaction.update(paymentRef, {
+        managedOrderNo,
         status: "PAID",
         paidAt: timestamp,
         failureReason: null,
         kpayCallback: callbackData,
         updatedAt: timestamp,
       });
+      if (lockSnapshot.exists && lockSnapshot.data()?.paymentId === payment.paymentId) {
+        transaction.delete(lockRef);
+      }
     });
+};
+
+router.post("/notify", async (req, res) => {
+  const rawBody = req.rawBody || "";
+
+  try {
+    if (!verifyWebhook({ headers: req.headers, rawBody, callbackPath: CALLBACK_PATH })) {
+      return res.status(401).json({ success: false, message: "Invalid KPay webhook signature" });
+    }
+
+    await processVerifiedPayment(req.body || {});
 
     return res.status(200).end();
   } catch (error) {
@@ -238,7 +262,10 @@ router.post("/notify", async (req, res) => {
       return res.status(503).json({ success: false, message: "KPay webhook is not configured" });
     }
 
-    if (["__PAYMENT_NOT_FOUND__", "__PAYMENT_MISMATCH__", "__INVALID_BUNDLE_PURPOSE__"].includes(error.message)) {
+    if (error.message === "__PAYMENT_NOT_FOUND__") {
+      return res.status(404).json({ success: false, message: "KPay payment not found" });
+    }
+    if (["__INVALID_NOTIFICATION__", "__PAYMENT_MISMATCH__", "__INVALID_BUNDLE_PURPOSE__"].includes(error.message)) {
       console.error("Rejected KPay webhook:", error.message);
       return res.status(400).json({ success: false, message: "KPay payment does not match the payment record" });
     }
@@ -249,3 +276,4 @@ router.post("/notify", async (req, res) => {
 });
 
 module.exports = router;
+module.exports.processVerifiedPayment = processVerifiedPayment;

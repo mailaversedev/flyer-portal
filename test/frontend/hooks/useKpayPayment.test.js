@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import ApiService from "../../../src/services/ApiService";
-import useKpayPayment, { KPAY_POLL_INTERVAL_MS, KPAY_POLL_TIMEOUT_MS, rememberKpayPayment } from "../../../src/hooks/useKpayPayment";
+import useKpayPayment, { KPAY_POLL_INTERVAL_MS, KPAY_POLL_TIMEOUT_MS, KPAY_REQUEST_TIMEOUT_MS, rememberKpayPayment } from "../../../src/hooks/useKpayPayment";
 
 jest.mock("../../../src/services/ApiService", () => ({
   __esModule: true,
@@ -93,16 +93,69 @@ test("timeout retains payment for retry without a new checkout", async () => {
   expect(onPaid).toHaveBeenCalledTimes(1);
 });
 
-test("failed payment never triggers success and can be dismissed", async () => {
+test("an unverified failure remains tracked and cannot be dismissed", async () => {
   rememberKpayPayment(purpose, paymentId);
   ApiService.getKpayOrder.mockResolvedValue(response("FAILED"));
   const onPaid = jest.fn();
   const { result } = renderHook(() => useKpayPayment({ purpose, onPaid }));
   await flush();
-  expect(result.current.status).toBe("failed");
+  expect(result.current.status).toBe("review");
   expect(onPaid).not.toHaveBeenCalled();
   act(() => result.current.dismiss());
+  expect(result.current.status).toBe("review");
+  expect(sessionStorage.getItem(`kpayPending:${purpose}`)).toBe(paymentId);
+});
+
+test("only a provider-confirmed expired order can be dismissed", async () => {
+  rememberKpayPayment(purpose, paymentId);
+  ApiService.getKpayOrder.mockResolvedValue(response("EXPIRED"));
+  const { result } = renderHook(() => useKpayPayment({ purpose, onPaid: jest.fn() }));
+  await flush();
+  expect(result.current.status).toBe("failed");
+  expect(ApiService.getKpayOrder).toHaveBeenCalledWith(paymentId, expect.objectContaining({ reconcile: true }));
+  act(() => result.current.dismiss());
   expect(result.current.status).toBe("idle");
+  expect(sessionStorage.getItem(`kpayPending:${purpose}`)).toBeNull();
+});
+
+test("a hung request times out while retaining the payment for retry", async () => {
+  rememberKpayPayment(purpose, paymentId);
+  ApiService.getKpayOrder.mockReturnValue(new Promise(() => {}));
+  const { result } = renderHook(() => useKpayPayment({ purpose, onPaid: jest.fn() }));
+  await act(async () => { jest.advanceTimersByTime(KPAY_REQUEST_TIMEOUT_MS); });
+  expect(result.current.status).toBe("error");
+  expect(sessionStorage.getItem(`kpayPending:${purpose}`)).toBe(paymentId);
+});
+
+test("confirmed payment remains tracked when the wallet refresh fails", async () => {
+  rememberKpayPayment(purpose, paymentId);
+  ApiService.getKpayOrder.mockResolvedValue(response("PAID"));
+  const onPaid = jest.fn().mockRejectedValueOnce(new Error("wallet offline")).mockResolvedValueOnce();
+  const { result } = renderHook(() => useKpayPayment({ purpose, onPaid }));
+  await flush();
+  expect(result.current.status).toBe("refresh_error");
+  expect(sessionStorage.getItem(`kpayPending:${purpose}`)).toBe(paymentId);
+  await act(async () => { result.current.retry(); });
+  expect(result.current.status).toBe("paid");
+});
+
+test("aborts a timed-out wallet refresh and retains the payment if it resolves late", async () => {
+  rememberKpayPayment(purpose, paymentId);
+  ApiService.getKpayOrder.mockResolvedValue(response("PAID"));
+  let finishRefresh;
+  const sideEffect = jest.fn();
+  const onPaid = jest.fn(async (_payment, { signal }) => {
+    await new Promise((resolve) => { finishRefresh = resolve; });
+    if (!signal.aborted) sideEffect();
+  });
+  const { result } = renderHook(() => useKpayPayment({ purpose, onPaid }));
+  await flush();
+  await act(async () => { jest.advanceTimersByTime(KPAY_REQUEST_TIMEOUT_MS); });
+  expect(result.current.status).toBe("refresh_error");
+  await act(async () => { finishRefresh(); });
+  expect(sideEffect).not.toHaveBeenCalled();
+  expect(result.current.status).toBe("refresh_error");
+  expect(sessionStorage.getItem(`kpayPending:${purpose}`)).toBe(paymentId);
 });
 
 test("network error is recoverable and unmount cancels scheduled polling", async () => {

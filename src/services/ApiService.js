@@ -126,7 +126,7 @@ class ApiService {
   }
 
   static async _handleErrorResponse(response) {
-    const { message, code } = await ApiService._extractErrorDetails(response);
+    const { message, code, data } = await ApiService._extractErrorDetails(response);
 
     if (response.status === 401) {
       await ApiService._logoutSession();
@@ -135,22 +135,26 @@ class ApiService {
 
     const error = new Error(message);
     error.code = code;
+    error.data = data;
+    error.status = response.status;
     throw error;
   }
 
   static async _extractErrorDetails(response) {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
     let code;
+    let data;
 
     try {
       const errorPayload = await response.json();
       errorMessage = errorPayload?.message || errorPayload?.error || errorMessage;
       code = errorPayload?.code;
+      data = errorPayload?.data;
     } catch (_error) {
       // Ignore non-JSON error payloads and keep the default message.
     }
 
-    return { message: errorMessage, code };
+    return { message: errorMessage, code, data };
   }
 
   static async _logoutSession({ revokeSession = true } = {}) {
@@ -170,7 +174,22 @@ class ApiService {
     localStorage.removeItem("company");
 
     if (!window.location.pathname.includes("/staff/login")) {
-      window.location.href = "/staff/login";
+      const current = new URL(window.location.href);
+      const isPaymentReturn = current.searchParams.has("kpayPaymentId") &&
+        current.searchParams.has("kpayPurpose");
+      const isPaymentPage = current.pathname === "/wallet" ||
+        /^\/flyer\/create\/(leaflet|qr|query)$/.test(current.pathname);
+      let hasPendingPayment = false;
+      try {
+        hasPendingPayment = isPaymentPage &&
+          Boolean(sessionStorage.getItem("kpayTopUpAttemptV1") || sessionStorage.getItem("kpayPending:bundle_purchase"));
+      } catch (error) {
+        console.warn("Could not preserve the pending payment return path:", error);
+      }
+      const returnTo = `${current.pathname}${current.search}${current.hash}`;
+      window.location.href = isPaymentReturn || hasPendingPayment
+        ? `/staff/login?${new URLSearchParams({ returnTo })}`
+        : "/staff/login";
     }
   }
 
@@ -571,22 +590,28 @@ class ApiService {
     });
   }
 
-  static async getCompanyWallet() {
-    return this.makeRequest("/api/payment/wallet");
+  static async getCompanyWallet(options = {}) {
+    return this.makeRequest("/api/payment/wallet", options);
   }
 
-  static async createKpayOrder(payload) {
+  static async createKpayOrder(payload, options = {}) {
     return this.makeRequest("/api/payment/kpay/orders", {
+      ...options,
       method: "POST",
       body: JSON.stringify(payload),
     });
   }
 
-  static async getKpayOrder(paymentId) {
-    return this.makeRequest(`/api/payment/kpay/orders/${encodeURIComponent(paymentId)}`);
+  static async getKpayOrder(paymentId, options = {}) {
+    const { reconcile, ...requestOptions } = options;
+    const path = `/api/payment/kpay/orders/${encodeURIComponent(paymentId)}`;
+    return this.makeRequest(reconcile ? `${path}/reconcile` : path, {
+      ...requestOptions,
+      ...(reconcile ? { method: "POST" } : {}),
+    });
   }
 
-  static async getWalletTransactions(limit = 20, offset = 0, type = null) {
+  static async getWalletTransactions(limit = 20, offset = 0, type = null, options = {}) {
     const params = new URLSearchParams({
       limit: String(limit),
       offset: String(offset),
@@ -596,7 +621,7 @@ class ApiService {
       params.set("type", type);
     }
 
-    return this.makeRequest(`/api/payment/transactions?${params.toString()}`);
+    return this.makeRequest(`/api/payment/transactions?${params.toString()}`, options);
   }
 
   static async purchaseCompanyBundle(bundleCode) {

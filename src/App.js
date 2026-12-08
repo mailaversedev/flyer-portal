@@ -8,6 +8,7 @@ import CouponEdit from "./pages/Coupons/CouponEdit";
 import CouponClaims from "./pages/Coupons/CouponClaims";
 import Marketplace from "./pages/Marketplace/Marketplace";
 import Flyer from "./pages/Flyer/Flyer";
+import FlyerTopUpReturn from "./components/Flyer/FlyerTopUpReturn";
 import LeafletCreation from "./pages/Flyer/FlyerCreation/Leaflet";
 import QueryCreation from "./pages/Flyer/FlyerCreation/Query";
 import QRGeneration from "./pages/Flyer/FlyerCreation/QRGeneration";
@@ -106,13 +107,13 @@ function App() {
                     <Route path="/flyer" element={<Flyer />} />
                     <Route
                       path="/flyer/create/leaflet"
-                      element={<LeafletCreation />}
+                      element={<FlyerTopUpReturn page={LeafletCreation} />}
                     />
                     <Route
                       path="/flyer/create/query"
-                      element={<QueryCreation />}
+                      element={<FlyerTopUpReturn page={QueryCreation} />}
                     />
-                    <Route path="/flyer/create/qr" element={<QRGeneration />} />
+                    <Route path="/flyer/create/qr" element={<FlyerTopUpReturn page={QRGeneration} />} />
                     <Route path="/flyer/create/event" element={<EventCreation />} />
                     <Route path="/flyer/edit/event/:flyerId" element={<EventEdit />} />
                     <Route

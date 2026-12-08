@@ -10,6 +10,7 @@ const records = new Map();
 let origin = "https://payment.uat.kpay-group.com";
 let gatewayCalls = 0;
 let signatureValid = true;
+let gatewayAction = null;
 const ref = (id) => ({
   id,
   async get() {
@@ -23,11 +24,11 @@ const db = {
     assert.equal(name, "kpayPayments");
     return {
       doc: ref,
-      where(_field, _op, value) {
+      where(field, _op, value) {
         return {
           limit() {
             return { async get() {
-              const found = [...records.entries()].find(([, payment]) => payment.managedOrderNo === value);
+              const found = [...records.entries()].find(([, payment]) => payment[field] === value);
               return found ? { empty: false, docs: [{ ref: ref(found[0]) }] } : { empty: true };
             } };
           },
@@ -51,8 +52,9 @@ stub("../services/kpayService", {
   getKPayConfig: () => ({ apiBaseUrl: origin, merchantCode: "merchant" }),
   buildPublicReturnUrl: (path) => `https://portal.example${path}`,
   buildCheckoutUrl: () => "https://payment.uat.kpay-group.com/checkout",
-  createManagedOrder: async () => {
+  createManagedOrder: async (args) => {
     gatewayCalls += 1;
+    if (gatewayAction) return gatewayAction(args);
     return { managedOrderNo: "managed-1", checkoutUrl: "https://payment.uat.kpay-group.com/checkout" };
   },
   verifyWebhook: () => signatureValid,
@@ -136,6 +138,48 @@ test("admin UAT rejects invalid callbacks and records unsuccessful callbacks wit
   assert.equal((await notify({ ...payload, localPayAmount: 6 })).statusCode, 400);
   assert.equal(records.get(id).status, "PENDING");
   assert.equal((await notify(payload)).statusCode, 200);
-  assert.equal(records.get(id).status, "FAILED");
+  assert.equal(records.get(id).status, "RECONCILIATION_REQUIRED");
   assert.equal(records.get(id).failureReason, "Declined");
+});
+
+test("an ambiguous gateway failure retains the original order and never creates another on retry", async () => {
+  const body = { purpose: "admin_uat", amount: 5, idempotencyKey: "unknown-order" };
+  const admin = { userId: "admin-1", role: "super-admin" };
+  gatewayAction = async () => { throw new Error("Gateway timed out"); };
+  try {
+    const callsBefore = gatewayCalls;
+    const first = await request(orders, "post", "/kpay/orders", { user: admin, body });
+    assert.equal(first.statusCode, 202);
+    assert.equal(first.body.data.status, "CREATION_UNKNOWN");
+    const retry = await request(orders, "post", "/kpay/orders", { user: admin, body });
+    assert.equal(retry.statusCode, 202);
+    assert.equal(retry.body.data.paymentId, first.body.data.paymentId);
+    assert.equal(gatewayCalls, callsBefore + 1);
+  } finally {
+    gatewayAction = null;
+  }
+});
+
+test("an early verified callback can complete an order before the gateway request returns", async () => {
+  const body = { purpose: "admin_uat", amount: 5, idempotencyKey: "early-callback" };
+  const admin = { userId: "admin-1", role: "super-admin" };
+  gatewayAction = async ({ managedOutTradeNo }) => {
+    const notified = await request(webhook, "post", "/notify", {
+      headers: {}, rawBody: "{}",
+      body: {
+        merchantCode: "merchant", managedOrderNo: "early-managed",
+        managedOutTradeNo, localPayAmount: 5, localPayCurrency: "HKD", transactionState: 2,
+      },
+    });
+    assert.equal(notified.statusCode, 200);
+    return { managedOrderNo: "early-managed", checkoutUrl: "https://checkout.example" };
+  };
+  try {
+    const created = await request(orders, "post", "/kpay/orders", { user: admin, body });
+    assert.equal(created.body.data.status, "PAID");
+    assert.equal(created.body.data.checkoutUrl, undefined);
+    assert.equal(records.get(created.body.data.paymentId).status, "PAID");
+  } finally {
+    gatewayAction = null;
+  }
 });
