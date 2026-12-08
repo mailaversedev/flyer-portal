@@ -7,7 +7,7 @@ import CarbonFootprint from "../../components/Dashboard/CarbonFootprint";
 import CampaignTable from "../../components/Dashboard/CampaignTable";
 import ApiService from "../../services/ApiService";
 import { tokensToHkd } from "../../config/billingConfig";
-import { campaignCoupons, couponConversionRate, couponDownloadRate, formatRate, grabbedRate } from "../../utils/CampaignMetrics";
+import { campaignCoupons, couponConversionRate, couponDownloadRate, formatCostPerGrab, formatRate, grabbedRate } from "../../utils/CampaignMetrics";
 import DashboardSearchContext from "../../components/Layout/DashboardSearchContext";
 import "./Dashboard.css";
 
@@ -30,7 +30,10 @@ function formatCampaign(flyer, engagement, nowMs = Date.now()) {
     browseRate: formatRate(grabbedRate(lottery)),
     totalBudget: lottery.pool ? `HK$${tokensToHkd(lottery.pool).toFixed(2)}` : "-",
     remainingPool: lottery.remaining ? `HK$${tokensToHkd(lottery.remaining).toFixed(2)}` : "-",
-    costPerBrowse: "-",
+    costPerBrowse: formatCostPerGrab(
+      lottery.pool == null || lottery.pool === "" ? null : tokensToHkd(lottery.pool),
+      lottery.userReached,
+    ),
     downloadRate: formatRate(couponDownloadRate(campaignCoupons(flyer))),
     convertedRate: formatRate(engagement ? couponConversionRate(engagement[flyer.id]) : null),
   };
@@ -156,6 +159,7 @@ const Dashboard = () => {
         let totalBudget = 0;
         let totalBrowseRate = 0;
         let totalInteracted = 0;
+        let costInputsAvailable = true;
         let totalCouponDownloaded = 0;
         let typeCounts = {};
         let count = 0;
@@ -166,13 +170,17 @@ const Dashboard = () => {
           const coupons = campaignCoupons(flyer);
           const flyerCouponDownloads = coupons.reduce((sum, item) => sum + (Number(item.downloadCount) || 0), 0);
 
-          if (lottery.pool) {
-            totalBudget += lottery.pool;
+          const pool = Number(lottery.pool);
+          const reached = Number(lottery.userReached);
+          if (lottery.pool == null || lottery.pool === "" || !Number.isFinite(pool) || pool < 0 ||
+              lottery.userReached == null || lottery.userReached === "" || !Number.isFinite(reached) || reached < 0) {
+            costInputsAvailable = false;
           }
+          if (Number.isFinite(pool) && pool >= 0) totalBudget += pool;
 
           totalCouponDownloaded += flyerCouponDownloads;
 
-          totalInteracted += lottery.userReached || 0;
+          if (Number.isFinite(reached) && reached >= 0) totalInteracted += reached;
 
           const fType = flyer.type || "unknown";
           typeCounts[fType] = (typeCounts[fType] || 0) + 1;
@@ -190,6 +198,7 @@ const Dashboard = () => {
           totalBudget,
           avgBrowseRate: count > 0 ? (totalBrowseRate / count).toFixed(2) : 0,
           totalInteracted,
+          costPerBrowse: costInputsAvailable ? formatCostPerGrab(tokensToHkd(totalBudget), totalInteracted) : "-",
           totalCouponDownloaded,
           totalConverted,
           typeCounts,

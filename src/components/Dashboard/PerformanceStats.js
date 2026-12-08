@@ -21,7 +21,7 @@ const PerformanceStats = ({ statsData }) => {
       color: "#8b5cf6",
     },
     {
-      value: "-", // Not available yet
+      value: statsData?.costPerBrowse ?? "-",
       label: t("dashboard.costPerBrowse"),
       color: "#f59e0b",
     },

@@ -21,7 +21,7 @@ jest.mock("../../src/components/Dashboard/CarbonFootprint", () => () => null);
 jest.mock("../../src/components/Dashboard/CampaignTable", () => (props) => (
   <div>
     <button onClick={() => props.onTabChange("scan")}>Scan tab</button>
-    {props.loading ? <div>Loading</div> : props.campaignData.map((item) => <div key={item.id}>{item.adTitle}</div>)}
+    {props.loading ? <div>Loading</div> : props.campaignData.map((item) => <div key={item.id}>{item.adTitle}<span>{item.costPerBrowse}</span></div>)}
   </div>
 ));
 
@@ -53,7 +53,7 @@ afterEach(() => {
 
 test("debounces, pages, preserves metrics and scopes searches to the active tab", async () => {
   const search = jest.spyOn(ApiService, "searchCampaigns")
-    .mockResolvedValueOnce({ success: true, data: [flyer("match")], pagination: { nextCursor: "next" } })
+    .mockResolvedValueOnce({ success: true, data: [{ ...flyer("match", "leaflet", 15000), lottery: { pool: 15000, userReached: 100 } }], pagination: { nextCursor: "next" } })
     .mockResolvedValueOnce({ success: true, data: [flyer("older")], pagination: { nextCursor: null } })
     .mockResolvedValueOnce({ success: true, data: [flyer("scan result", "qr")], pagination: { nextCursor: null } });
   const { rerender } = render(dashboard(""));
@@ -65,6 +65,7 @@ test("debounces, pages, preserves metrics and scopes searches to the active tab"
   expect(search).not.toHaveBeenCalled();
   await act(async () => { jest.advanceTimersByTime(1); });
   await screen.findByText("match");
+  expect(screen.getByText("HK$3.00")).toBeInTheDocument();
   expect(search).toHaveBeenNthCalledWith(1, "sale", "leaflet", null);
   expect(screen.getByTestId("budget")).toHaveTextContent("50");
   fireEvent.click(screen.getByText("dashboard.searchLoadMore"));

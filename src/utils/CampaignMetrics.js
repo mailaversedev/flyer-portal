@@ -34,3 +34,11 @@ export function couponConversionRate(engagement) {
 export function formatRate(rate) {
   return rate == null || !Number.isFinite(rate) ? "-" : `${rate.toFixed(2)}%`;
 }
+
+export function formatCostPerGrab(budget, reach) {
+  if (budget == null || budget === "" || reach == null || reach === "") return "-";
+  const amount = Number(budget);
+  const count = Number(reach);
+  if (!Number.isFinite(amount) || amount < 0 || !Number.isFinite(count) || count <= 0) return "-";
+  return `HK$${(amount / count).toFixed(2)}`;
+}
