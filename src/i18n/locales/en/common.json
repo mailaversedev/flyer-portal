@@ -314,6 +314,8 @@
   },
   "walletKpay": {
     "title": "KPay payments",
+    "subtitle": "Add credit and manage your card payments in one place.",
+    "history": "Payment history",
     "amount": "Top-up amount (HK$)",
     "topUp": "Wallet top-up",
     "bundle": "Bundle purchase",

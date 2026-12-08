@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import { ArrowUpRight, CreditCard, RefreshCw, WalletCards } from "lucide-react";
 import ApiService from "../../services/ApiService";
 import { createKpayCheckout, KPAY_CHECKOUT_TIMEOUT_MS } from "../../services/KpayCheckout";
 
@@ -226,62 +227,89 @@ export function useWalletKpay({ refreshWallet }) {
 export default function WalletKpayPayments({ payment }) {
   const { t, orders, cursor, loading, historyError, busy, notice, amount, setAmount, uncertain, load, start, check, blocked, returnId } = payment;
   return (
-    <section className="wallet-section" aria-labelledby="wallet-kpay-heading">
-      <div className="wallet-section-header">
-        <h3 id="wallet-kpay-heading">{t("walletKpay.title")}</h3>
-        <button className="nav-button" type="button" disabled={loading || Boolean(busy)} onClick={() => load()}>
+    <section className="wallet-section wallet-kpay-section" aria-labelledby="wallet-kpay-heading">
+      <div className="wallet-kpay-header">
+        <div className="wallet-kpay-heading">
+          <span className="wallet-kpay-icon" aria-hidden="true"><WalletCards size={21} /></span>
+          <div>
+            <h3 id="wallet-kpay-heading">{t("walletKpay.title")}</h3>
+            <p>{t("walletKpay.subtitle")}</p>
+          </div>
+        </div>
+        <button className="wallet-kpay-button wallet-kpay-button-secondary" type="button" disabled={loading || Boolean(busy)} onClick={() => load()}>
+          <RefreshCw size={15} aria-hidden="true" />
           {t("walletKpay.refresh")}
         </button>
       </div>
-      {notice && <p role={notice.error ? "alert" : "status"}>{t(notice.key)}</p>}
+      {notice && <p className={`wallet-kpay-notice${notice.error ? " is-error" : ""}`} role={notice.error ? "alert" : "status"}>{t(notice.key)}</p>}
       {returnId && !orders.some((order) => order.paymentId === returnId) && (
-        <p>{t("kpayPayment.reference")}: <code>{returnId}</code>{" "}
-          <button className="nav-button" type="button" disabled={loading || Boolean(busy)} onClick={() => check(returnId)}>
+        <div className="wallet-kpay-notice wallet-kpay-recovery">
+          <span>{t("kpayPayment.reference")}: <code>{returnId}</code></span>
+          <button className="wallet-kpay-button wallet-kpay-button-secondary" type="button" disabled={loading || Boolean(busy)} onClick={() => check(returnId)}>
             {t("walletKpay.check")}
           </button>
-        </p>
+        </div>
       )}
-      <form onSubmit={(event) => {
+      <form className="wallet-kpay-topup" onSubmit={(event) => {
         event.preventDefault();
         if (/^(?:[1-9]\d*)(?:\.\d{1,2})?$/.test(amount) && Number(amount) <= 100000) {
           void start("wallet_topup", Number(amount));
         }
       }}>
-        <label htmlFor="wallet-kpay-amount">{t("walletKpay.amount")}</label>{" "}
-        <input id="wallet-kpay-amount" type="number" min="1" max="100000" step="0.01" required
-          value={amount} onChange={(event) => setAmount(event.target.value)} />{" "}
-        <button className="nav-button" disabled={loading || historyError || Boolean(busy) || blocked("wallet_topup") || Boolean(uncertain.wallet_topup)}>
+        <div className="wallet-kpay-field">
+          <label htmlFor="wallet-kpay-amount">{t("walletKpay.amount")}</label>
+          <div className="wallet-kpay-input">
+            <span aria-hidden="true">HK$</span>
+            <input id="wallet-kpay-amount" type="number" min="1" max="100000" step="0.01" required
+              placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          </div>
+        </div>
+        <button className="wallet-kpay-button wallet-kpay-button-primary" disabled={loading || historyError || Boolean(busy) || blocked("wallet_topup") || Boolean(uncertain.wallet_topup)}>
+          <CreditCard size={16} aria-hidden="true" />
           {t("walletPage.payWithKpay")}
         </button>
       </form>
       {Object.entries(uncertain).filter(([, attempt]) => attempt).map(([purpose, attempt]) => (
-        <p key={purpose}>
-          {t("walletKpay.retryAmount", { amount: Number(attempt.amount).toFixed(2) })}{" "}
-          <button className="nav-button" type="button" disabled={Boolean(busy)} onClick={() => start(purpose, attempt.amount, attempt.bundleCode)}>
+        <div className="wallet-kpay-notice wallet-kpay-recovery" key={purpose}>
+          <span>{t("walletKpay.retryAmount", { amount: Number(attempt.amount).toFixed(2) })}</span>
+          <button className="wallet-kpay-button wallet-kpay-button-secondary" type="button" disabled={Boolean(busy)} onClick={() => start(purpose, attempt.amount, attempt.bundleCode)}>
             {t("kpayPayment.retryCreation")}
           </button>
-        </p>
+        </div>
       ))}
-      {loading && <p role="status">{t("walletPage.loading")}</p>}
-      {historyError && <p role="alert">{t("walletKpay.historyError")}</p>}
-      {!loading && !historyError && orders.length === 0 && <p>{t("walletKpay.empty")}</p>}
+      <div className="wallet-kpay-history-heading">{t("walletKpay.history")}</div>
+      {loading && <p className="wallet-kpay-empty" role="status">{t("walletPage.loading")}</p>}
+      {historyError && <p className="wallet-kpay-notice is-error" role="alert">{t("walletKpay.historyError")}</p>}
+      {!loading && !historyError && orders.length === 0 && <p className="wallet-kpay-empty">{t("walletKpay.empty")}</p>}
       {orders.length > 0 && <ul className="wallet-kpay-orders">
         {orders.map((order) => {
           const final = FINAL.includes(order.status);
           const status = final || order.status === "PENDING" ? order.status : "UNRESOLVED";
-          return <li key={order.paymentId} className="wallet-page-panel">
-            <strong>{t(`walletKpay.${purposes[order.purpose] || "topUp"}`)} – HK${Number(order.amount).toFixed(2)}</strong>
-            <p>{t(`walletKpay.status.${status}`)} {order.createdAt && ` · ${new Date(order.createdAt).toLocaleString()}`}</p>
-            <p>{t("kpayPayment.reference")}: <code>{order.paymentId}</code></p>
-            <button className="nav-button" type="button" disabled={Boolean(busy)} onClick={() => check(order.paymentId)}>
-              {t(final && order.status === "PAID" ? "walletKpay.refreshBalance" : "walletKpay.check")}
-            </button>{" "}
-            {status === "PENDING" && !order.resumeUnavailable && <button className="nav-button" type="button" disabled={Boolean(busy)}
-              onClick={() => check(order.paymentId, true)}>{t("walletKpay.resume")}</button>}
+          return <li key={order.paymentId} className="wallet-kpay-order">
+            <div className="wallet-kpay-order-main">
+              <div className="wallet-kpay-order-title">
+                <strong>{t(`walletKpay.${purposes[order.purpose] || "topUp"}`)}</strong>
+                <span className={`wallet-kpay-status status-${status.toLowerCase()}`}>{t(`walletKpay.status.${status}`)}</span>
+              </div>
+              <div className="wallet-kpay-order-meta">
+                {order.createdAt && <span>{new Date(order.createdAt).toLocaleString()}</span>}
+                <span>{t("kpayPayment.reference")}: <code>{order.paymentId}</code></span>
+              </div>
+            </div>
+            <div className="wallet-kpay-order-side">
+              <strong className="wallet-kpay-order-amount">HK${Number(order.amount).toFixed(2)}</strong>
+              <div className="wallet-kpay-order-actions">
+                <button className="wallet-kpay-button wallet-kpay-button-secondary" type="button" disabled={Boolean(busy)} onClick={() => check(order.paymentId)}>
+                  {t(final && order.status === "PAID" ? "walletKpay.refreshBalance" : "walletKpay.check")}
+                </button>
+                {status === "PENDING" && !order.resumeUnavailable && <button className="wallet-kpay-button wallet-kpay-button-primary" type="button" disabled={Boolean(busy)}
+                  onClick={() => check(order.paymentId, true)}>{t("walletKpay.resume")} <ArrowUpRight size={15} aria-hidden="true" /></button>}
+              </div>
+            </div>
           </li>;
         })}
       </ul>}
-      {cursor && <button className="nav-button" type="button" disabled={loading || Boolean(busy)} onClick={() => load(cursor)}>
+      {cursor && <button className="wallet-kpay-button wallet-kpay-button-secondary wallet-kpay-more" type="button" disabled={loading || Boolean(busy)} onClick={() => load(cursor)}>
         {t("walletKpay.more")}
       </button>}
     </section>

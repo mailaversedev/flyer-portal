@@ -149,14 +149,11 @@ const WalletPage = () => {
         <div className={`wallet-page-feedback ${feedback.type}`}>{feedback.message}</div>
       ) : null}
 
-      <WalletKpayPayments payment={payment} />
-
       {loading ? (
         <div className="wallet-page-panel">{t("walletPage.loading")}</div>
       ) : error ? (
         <div className="wallet-page-panel wallet-page-error">{error}</div>
       ) : (
-        <>
           <div className="wallet-summary-grid">
             <div className="wallet-page-panel wallet-balance-panel">
               <span className="wallet-kicker">{t("walletPage.balanceLabel")}</span>
@@ -171,7 +168,6 @@ const WalletPage = () => {
                 })}
               </p>
             </div>
-
             <div className="wallet-page-panel wallet-balance-panel wallet-credit-panel">
               <span className="wallet-kicker">{t("walletPage.creditBalanceLabel")}</span>
               <strong className="wallet-balance-value">
@@ -180,6 +176,10 @@ const WalletPage = () => {
               <p>{t("walletPage.creditBalanceHint")}</p>
             </div>
           </div>
+      )}
+      <WalletKpayPayments payment={payment} />
+      {!loading && !error && (
+        <>
 
           <section className="wallet-section">
             <div className="wallet-section-header">

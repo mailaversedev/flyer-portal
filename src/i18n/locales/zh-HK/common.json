@@ -317,6 +317,8 @@
   },
   "walletKpay": {
     "title": "KPay 付款",
+    "subtitle": "在此增值及管理信用卡付款。",
+    "history": "付款紀錄",
     "amount": "增值金額 (HK$)",
     "topUp": "錢包增值",
     "bundle": "購買套餐",

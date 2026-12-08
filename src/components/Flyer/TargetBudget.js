@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { Plus, RefreshCw } from "lucide-react";
 
 import ApiService from "../../services/ApiService";
 import { isSuperAdmin } from "../../utils/AuthUtil";
@@ -29,7 +30,8 @@ const FlyerTopUpButton = () => {
   };
 
   return (
-    <button type="button" className="wallet-request-credit-btn" onClick={goToWallet}>
+    <button type="button" className="budget-wallet-button budget-wallet-topup" onClick={goToWallet}>
+      <Plus size={15} aria-hidden="true" />
       {t("targetBudget.topUp")}
     </button>
   );
@@ -576,7 +578,8 @@ const TargetBudget = ({
                     ) : t("targetBudget.walletBalanceUnavailable")}
                   </span>
                   {canRefreshWallet && (
-                    <button type="button" className="wallet-request-credit-btn" disabled={refreshingWallet} onClick={refreshWallet}>
+                    <button type="button" className="budget-wallet-button budget-wallet-refresh" disabled={refreshingWallet} onClick={refreshWallet}>
+                      <RefreshCw size={14} aria-hidden="true" />
                       {t(refreshingWallet ? "targetBudget.refreshingBalance" : "targetBudget.refreshBalance")}
                     </button>
                   )}
