@@ -716,7 +716,7 @@
     "avgDistributedRate": "平均派發率",
     "avgBrowseRate": "平均領取率",
     "totalCouponDownloaded": "優惠券下載總數",
-    "costPerBrowse": "每次領取成本 (CPG)",
+    "costPerBrowse": "每次觸及成本 (CPR)",
     "totalUsersReached": "觸及用戶總數",
     "browsed": "已領取",
     "downloaded": "已下載",

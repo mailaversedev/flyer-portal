@@ -714,7 +714,7 @@
     "avgDistributedRate": "Avg Distributed Rate",
     "avgBrowseRate": "Avg Grabbed Rate",
     "totalCouponDownloaded": "Total Coupon Downloaded",
-    "costPerBrowse": "Cost per Grabbed (CPG)",
+    "costPerBrowse": "Cost per Reached (CPR)",
     "totalUsersReached": "Total Users Reached",
     "browsed": "Grabbed",
     "downloaded": "Downloaded",
