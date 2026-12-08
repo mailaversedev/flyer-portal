@@ -41,6 +41,7 @@ const metadataRoutes = require("./routes/metadata");
 const adminRoutes = require("./routes/admin/index");
 const voucherRoutes = require("./routes/voucher");
 const createEventCheckinRouter = require("./routes/eventCheckin");
+const { createAppCheckMonitor } = require("./services/appCheckMonitor");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -49,6 +50,9 @@ const PORT = process.env.PORT || 3000;
 // exact webhook body, so retain it while parsing JSON for signature verification.
 app.use(express.json({ limit: "10mb", verify: (req, res, buffer) => { req.rawBody = buffer.toString("utf8"); } }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+
+// Monitoring only: shared web, legacy, webhook, and mobile clients remain allowed.
+app.use("/api", createAppCheckMonitor());
 
 // Use Routes
 // Public Routes

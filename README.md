@@ -2,6 +2,24 @@
 
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 
+## Mobile App Check monitoring
+
+The `/api` middleware verifies Firebase App Check tokens supplied by mobile
+clients using the server's Firebase Admin project. It logs structured
+`app_check_monitor` events, but never denies a request. Events marked
+`mobile-claimed` come from an untrusted request header and do not establish
+client identity. Unmarked requests without a token (including older mobile
+versions and web clients) are not logged, and must not be interpreted as
+verified. Logs contain no token, request body, or URL. `verification_failed`
+also includes infrastructure and configuration errors, not just bad tokens.
+
+Register the Android and iOS apps in the same Firebase project before rollout;
+see the mobile README for device setup and validation. Monitor verified app IDs
+and failure rates on real devices, then separately design endpoint-specific
+enforcement, app-ID allowlisting, compatibility, and a rollback before
+blocking anything. App Check does not establish user identity or stop one
+person from using multiple devices or accounts.
+
 ## Available Scripts
 
 In the project directory, you can run:
