@@ -328,7 +328,14 @@ const QRGeneration = () => {
                   showTags={false}
                   copyLabels={{ header: t("qrGeneration.header"), adContent: t("qrGeneration.adContent") }}
                   promptLabel={t("qrGeneration.imagePrompt")}
-                  getValidationErrors={(data) => uploadedFile || data.coverPhoto ? {} : getCreativeValidationErrors(data, t)}
+                  getValidationErrors={(data) => {
+                    const validationErrors = uploadedFile || data.coverPhoto
+                      ? {}
+                      : getCreativeValidationErrors(data, t);
+                    if (!data.header?.trim()) validationErrors.header = t("qrGeneration.headerRequired");
+                    if (!data.adContent?.trim()) validationErrors.adContent = t("qrGeneration.adContentRequired");
+                    return validationErrors;
+                  }}
                   uploadedFile={uploadedFile}
                   onUploadChange={changeUpload}
                   disabled={Boolean(loading)}

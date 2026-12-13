@@ -810,6 +810,8 @@
     "createFailed": "Failed to create flyer. Please try again.",
     "createError": "An error occurred while creating the flyer. Please try again.",
     "websiteRequired": "Website is required",
+    "headerRequired": "Flyer title is required",
+    "adContentRequired": "Flyer description is required",
     "generatingQr": "Generating QR Code...",
     "backgroundInformation": "Background Information",
     "location": "Location",

@@ -807,6 +807,8 @@
     "createFailed": "建立傳單失敗，請再試一次。",
     "createError": "建立傳單時發生錯誤，請再試一次。",
     "websiteRequired": "必須填寫網站",
+    "headerRequired": "必須填寫傳單標題",
+    "adContentRequired": "必須填寫傳單描述",
     "generatingQr": "正在生成 QR Code...",
     "backgroundInformation": "背景資料",
     "location": "地點",

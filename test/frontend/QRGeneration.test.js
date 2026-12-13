@@ -76,7 +76,13 @@ function enterWebsite() {
   });
 }
 
+function enterCopy() {
+  fireEvent.change(screen.getByLabelText("qrGeneration.header"), { target: { value: "Flyer title" } });
+  fireEvent.change(screen.getByLabelText("qrGeneration.adContent"), { target: { value: "Flyer description" } });
+}
+
 async function proceedToBudget() {
+  if (!screen.getByLabelText("qrGeneration.header").value) enterCopy();
   fireEvent.click(screen.getByRole("button", { name: "qrGeneration.proceedToQr" }));
   fireEvent.click(await screen.findByRole("button", { name: "qrGeneration.saveProceed" }));
 }
@@ -102,13 +108,19 @@ test("generates and bills a flyer, then creates the QR flyer with its image", as
   })));
 });
 
-test("direct upload from the QR card enters the QR flow without generation or billing", async () => {
+test("direct upload requires title and description before proceeding without generation or billing", async () => {
   renderFlow("/flyer");
   const file = new File(["image"], "flyer.png", { type: "image/png" });
   userEvent.upload(screen.getByLabelText("flyerPage.qrTitle: flyerPage.leafletSecondary"), file);
   expect(await screen.findByText("flyer.png")).toBeInTheDocument();
   expect(screen.getByAltText("flyerContent.preview")).toBeInTheDocument();
   enterWebsite();
+  fireEvent.click(screen.getByRole("button", { name: "qrGeneration.proceedToQr" }));
+  expect(await screen.findByText("qrGeneration.headerRequired")).toBeInTheDocument();
+  expect(screen.getByText("qrGeneration.adContentRequired")).toBeInTheDocument();
+  expect(ApiService.uploadFilesFromData).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("qrGeneration.header"), { target: { value: "Flyer title" } });
+  fireEvent.change(screen.getByLabelText("qrGeneration.adContent"), { target: { value: "Flyer description" } });
   await proceedToBudget();
   expect(ApiService.uploadFilesFromData).toHaveBeenCalledWith({ coverPhoto: file });
   expect(screen.getByText("budget: https://example.com/uploaded.png")).toBeInTheDocument();
@@ -116,13 +128,18 @@ test("direct upload from the QR card enters the QR flow without generation or bi
   expect(ApiService.consumeLeafletTokens).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "creation.noCoupon" }));
   await waitFor(() => expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({
-    data: expect.objectContaining({ coverPhoto: "https://example.com/uploaded.png" }),
+    data: expect.objectContaining({
+      coverPhoto: "https://example.com/uploaded.png",
+      header: "Flyer title",
+      productDescriptions: "Flyer description",
+    }),
   })));
 });
 
 test("requires a prompt on the generation path and reports billing failures", async () => {
   renderFlow();
   enterWebsite();
+  enterCopy();
   fireEvent.click(screen.getByRole("button", { name: "qrGeneration.proceedToQr" }));
   expect(await screen.findByText("flyerContent.promptRequired")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("qrGeneration.imagePrompt"), { target: { value: "Sale" } });
@@ -136,6 +153,7 @@ test("reports a direct upload failure without offering a prompt switch", async (
   const file = new File(["image"], "flyer.png", { type: "image/png" });
   renderFlow({ pathname: "/flyer/create/qr", state: { uploadedFile: file } });
   enterWebsite();
+  enterCopy();
   ApiService.uploadFilesFromData.mockRejectedValueOnce(new Error("Upload failed"));
   fireEvent.click(screen.getByRole("button", { name: "qrGeneration.proceedToQr" }));
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Upload failed"));
@@ -148,6 +166,7 @@ test("does not generate when the wallet has no free attempts or tokens", async (
   ApiService.getCompanyWallet.mockResolvedValue({ success: true, data: { balance: 0, dailyFreeAttemptsRemaining: 0 } });
   renderFlow();
   enterWebsite();
+  enterCopy();
   fireEvent.change(screen.getByLabelText("qrGeneration.imagePrompt"), { target: { value: "Sale" } });
   fireEvent.click(screen.getByRole("button", { name: "qrGeneration.proceedToQr" }));
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith("leafletCreation.tokenIndicatorLowBalance"));
@@ -180,6 +199,7 @@ test("QR modal cancel preserves the image, and the coupon step can create the fl
   const file = new File(["image"], "flyer.png", { type: "image/png" });
   renderFlow({ pathname: "/flyer/create/qr", state: { uploadedFile: file } });
   enterWebsite();
+  enterCopy();
   fireEvent.click(screen.getByRole("button", { name: "qrGeneration.proceedToQr" }));
   expect(await screen.findByAltText("Generated QR Code")).toHaveAttribute("src", "data:image/png;base64,qr");
   expect(QRCode.toDataURL).toHaveBeenCalledWith("https://example.com", expect.any(Object));
