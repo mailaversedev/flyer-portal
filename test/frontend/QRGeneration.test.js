@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { toast } from "react-toastify";
-import QRCode from "qrcode";
+import { embedQrLogo, renderFlyerQr } from "../../src/components/Flyer/QR/flyerQrImage";
 import QRGeneration from "../../src/pages/Flyer/FlyerCreation/QRGeneration";
 import Flyer from "../../src/pages/Flyer/Flyer";
 import ApiService from "../../src/services/ApiService";
@@ -13,7 +13,11 @@ jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key) => key }),
 }));
 jest.mock("react-toastify", () => ({ toast: { error: jest.fn() } }));
-jest.mock("qrcode", () => ({ toDataURL: jest.fn().mockResolvedValue("data:image/png;base64,qr") }));
+jest.mock("../../src/components/Flyer/QR/flyerQrImage", () => ({
+  ...jest.requireActual("../../src/components/Flyer/QR/flyerQrImage"),
+  embedQrLogo: jest.fn(),
+  renderFlyerQr: jest.fn(),
+}));
 jest.mock("../../src/utils/AuthUtil", () => ({ isSuperAdmin: jest.fn() }));
 jest.mock("../../src/utils/FlyerValidationUtil", () => ({
   validateTargetBudgetStep: () => ({ isValid: true, missingFields: [] }),
@@ -22,6 +26,7 @@ jest.mock("../../src/services/ApiService", () => ({
   __esModule: true,
   default: {
     getCompanyWallet: jest.fn(),
+    getCurrentCompany: jest.fn(),
     generateLeaflet: jest.fn(),
     consumeLeafletTokens: jest.fn(),
     uploadFilesFromData: jest.fn(),
@@ -42,7 +47,9 @@ jest.mock("../../src/pages/Wallet/CreditRequestModal", () => () => null);
 beforeEach(() => {
   jest.clearAllMocks();
   isSuperAdmin.mockReturnValue(false);
-  QRCode.toDataURL.mockResolvedValue("data:image/png;base64,qr");
+  ApiService.getCurrentCompany.mockReturnValue(null);
+  embedQrLogo.mockResolvedValue("data:image/png;base64,logo");
+  renderFlyerQr.mockResolvedValue(new Blob(["qr"], { type: "image/png" }));
   URL.createObjectURL = jest.fn(() => "blob:preview");
   URL.revokeObjectURL = jest.fn();
   ApiService.getCompanyWallet.mockResolvedValue({
@@ -207,8 +214,8 @@ test("QR modal cancel preserves the image, and the coupon step can create the fl
   enterWebsite();
   enterCopy();
   fireEvent.click(screen.getByRole("button", { name: "qrGeneration.proceedToQr" }));
-  expect(await screen.findByAltText("Generated QR Code")).toHaveAttribute("src", "data:image/png;base64,qr");
-  expect(QRCode.toDataURL).toHaveBeenCalledWith("https://example.com", expect.any(Object));
+  expect(await screen.findByAltText("qrGeneration.previewAlt")).toHaveAttribute("src", "blob:preview");
+  expect(renderFlyerQr).toHaveBeenCalledWith("https://example.com", expect.any(Object), undefined);
   fireEvent.click(screen.getByRole("button", { name: "qrGeneration.cancel" }));
   expect(screen.queryByRole("button", { name: "qrGeneration.saveProceed" })).not.toBeInTheDocument();
   await proceedToBudget();
@@ -296,10 +303,51 @@ test("changing creative inputs regenerates but changing the QR website reuses th
   fireEvent.change(screen.getByLabelText("qrGeneration.website"), { target: { value: "https://example.com/new" } });
   await proceedToBudget();
   expect(ApiService.generateLeaflet).toHaveBeenCalledTimes(1);
-  expect(QRCode.toDataURL).toHaveBeenLastCalledWith("https://example.com/new", expect.any(Object));
+  expect(renderFlyerQr).toHaveBeenLastCalledWith("https://example.com/new", expect.any(Object), undefined);
   fireEvent.click(screen.getByRole("button", { name: "creation.back" }));
   fireEvent.change(screen.getByLabelText("qrGeneration.imagePrompt"), { target: { value: "New sale flyer" } });
   await proceedToBudget();
   expect(ApiService.generateLeaflet).toHaveBeenCalledTimes(2);
   expect(ApiService.consumeLeafletTokens).toHaveBeenCalledTimes(2);
+});
+
+test("customizes and downloads the QR before proceeding to Target & Budget", async () => {
+  const companyIcon = "https://example.com/company.png";
+  ApiService.getCurrentCompany.mockReturnValue({ icon: companyIcon });
+  renderFlow({ pathname: "/flyer/create/qr", state: { uploadedFile: new File(["flyer"], "flyer.png") } });
+  enterWebsite();
+  enterCopy();
+  fireEvent.click(screen.getByRole("button", { name: "qrGeneration.proceedToQr" }));
+  await screen.findByRole("link", { name: "qrGeneration.downloadPng" });
+  expect(embedQrLogo).toHaveBeenCalledWith(companyIcon);
+  expect(renderFlyerQr).toHaveBeenLastCalledWith(
+    "https://example.com", expect.objectContaining({ imageMode: "company" }), "data:image/png;base64,logo",
+  );
+
+  const settings = { topTitle: "Scan & save", bottomTitle: "立即掃描", color: "#123456", dots: "rounded", corners: "dot" };
+  for (const [label, value] of Object.entries({
+    topTitle: settings.topTitle, bottomTitle: settings.bottomTitle, qrColor: settings.color,
+    dotsStyle: settings.dots, cornersStyle: settings.corners,
+  })) {
+    fireEvent.change(screen.getByLabelText(`qrGeneration.${label}`), { target: { value } });
+  }
+  const file = new File(["custom"], "logo.png", { type: "image/png" });
+  fireEvent.change(screen.getByLabelText("qrGeneration.uploadCenterImage"), { target: { files: [file] } });
+  expect(screen.queryByRole("link", { name: "qrGeneration.downloadPng" })).not.toBeInTheDocument();
+  const download = await screen.findByRole("link", { name: "qrGeneration.downloadPng" });
+  expect(embedQrLogo).toHaveBeenCalledWith(file);
+  expect(renderFlyerQr).toHaveBeenLastCalledWith(
+    "https://example.com",
+    expect.objectContaining({ ...settings, imageMode: "custom", imageFile: file }),
+    "data:image/png;base64,logo",
+  );
+  expect(download).toHaveAttribute("download", "flyer-qr-code.png");
+  expect(download.getAttribute("href")).toBe(screen.getByAltText("qrGeneration.previewAlt").getAttribute("src"));
+
+  fireEvent.click(screen.getByRole("button", { name: "qrGeneration.cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "qrGeneration.proceedToQr" }));
+  expect(await screen.findByLabelText("qrGeneration.topTitle")).toHaveValue(settings.topTitle);
+  expect(screen.getByLabelText("qrGeneration.centerImage")).toHaveValue("custom");
+  fireEvent.click(screen.getByRole("button", { name: "qrGeneration.saveProceed" }));
+  expect(screen.getByText("budget: https://example.com/uploaded.png")).toBeInTheDocument();
 });

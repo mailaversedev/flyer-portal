@@ -69,7 +69,7 @@
     "ajv": "^8.17.1",
     "i18next": "23.10.1",
     "lucide-react": "^0.539.0",
-    "qrcode": "^1.5.4",
+    "qr-code-styling": "^1.9.2",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-i18next": "13.5.0",

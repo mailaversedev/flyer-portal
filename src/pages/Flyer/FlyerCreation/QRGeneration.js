@@ -10,6 +10,7 @@ import { QRWebsiteField } from "../../../components/Flyer/QR/QRDetails";
 import FlyerContentStep from "../../../components/Flyer/FlyerContentStep";
 import { FlyerCreationActions, FlyerCreationSteps } from "../../../components/Flyer/FlyerCreationNavigation";
 import QRCodeModal from "../../../components/Flyer/QR/QRCodeModal";
+import { DEFAULT_QR_APPEARANCE } from "../../../components/Flyer/QR/flyerQrImage";
 import { validateTargetBudgetStep } from "../../../utils/FlyerValidationUtil";
 import CouponBuilder from "../../../components/Flyer/CouponBuilder";
 import { uploadFlyerCoupons } from "../../../utils/FlyerCouponUpload";
@@ -61,6 +62,7 @@ const QRGeneration = () => {
   const editReturnPath = isSuperAdminUser && location.state?.fromPlatformAdmin ? "/platform-admin" : "/dashboard";
   const [currentStep, setCurrentStep] = useState(1);
   const [showQRModal, setShowQRModal] = useState(false);
+  const [qrAppearance, setQrAppearance] = useState(DEFAULT_QR_APPEARANCE);
   const [errors, setErrors] = useState({});
   const [qrData, setQrData] = useState(DEFAULT_QR_DATA);
   const [loading, setLoading] = useState("");
@@ -413,6 +415,9 @@ const QRGeneration = () => {
       {!isEditMode && showQRModal && (
         <QRCodeModal
           website={qrData.website}
+          companyIcon={ApiService.getCurrentCompany()?.icon}
+          appearance={qrAppearance}
+          setAppearance={setQrAppearance}
           handleCloseModal={handleCloseModal}
           handleSaveAndProceed={handleSaveAndProceed}
         />

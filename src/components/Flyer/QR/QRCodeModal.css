@@ -1,0 +1,114 @@
+.flyer-qr-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.flyer-qr-dialog {
+  box-sizing: border-box;
+  width: min(100%, 700px);
+  max-height: 90vh;
+  overflow: auto;
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid #475569;
+  border-radius: 16px;
+  color: #e2e8f0;
+  background: #1a1f37;
+}
+
+.flyer-qr-header,
+.flyer-qr-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.flyer-qr-header {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.flyer-qr-header h3 {
+  margin: 0;
+}
+
+.flyer-qr-close {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+
+.flyer-qr-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 24px;
+}
+
+.flyer-qr-preview {
+  text-align: center;
+}
+
+.flyer-qr-preview img {
+  display: block;
+  width: min(100%, 280px);
+  height: auto;
+  margin: 0 auto 12px;
+}
+
+.flyer-qr-preview a {
+  display: inline-flex;
+  text-decoration: none;
+}
+
+.flyer-qr-controls,
+.flyer-qr-controls label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.flyer-qr-controls {
+  gap: 12px;
+}
+
+.flyer-qr-controls input,
+.flyer-qr-controls select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  color: inherit;
+  border: 1px solid #64748b;
+  border-radius: 6px;
+  background: #242a45;
+}
+
+.flyer-qr-dialog p {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+}
+
+.flyer-qr-dialog [role="alert"] {
+  color: #fca5a5;
+}
+
+.flyer-qr-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+@media (max-width: 540px) {
+  .flyer-qr-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

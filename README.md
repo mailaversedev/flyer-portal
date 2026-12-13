@@ -20,6 +20,19 @@ enforcement, app-ID allowlisting, compatibility, and a rollback before
 blocking anything. App Check does not establish user identity or stop one
 person from using multiple devices or accounts.
 
+## QR flyer downloads
+
+In the QR flyer creation flow, select **Proceed to QR Code** to customize
+the border titles, QR color, dot and corner styles, and center image. The
+company icon is used by default when available; you can also upload a PNG,
+JPEG, or WebP up to 5 MB or choose no image. **Download PNG** saves the
+current preview as a 768 × 768 image. Use a dark color and scan the preview
+before printing. These settings are kept during creation, not saved on the
+published flyer.
+
+The border is rendered using a local `qr-code-styling` SVG extension. No
+commercial border plugin or license key is needed.
+
 ## Available Scripts
 
 In the project directory, you can run:

@@ -12,7 +12,9 @@ jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key) => key, i18n: { language: "en" } }),
 }));
 jest.mock("react-toastify", () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
-jest.mock("qrcode", () => ({ toDataURL: jest.fn().mockResolvedValue("data:image/png;base64,qr") }));
+jest.mock("../../src/components/Flyer/QR/QRCodeModal", () => ({ handleSaveAndProceed }) => (
+  <button type="button" onClick={handleSaveAndProceed}>qrGeneration.saveProceed</button>
+));
 jest.mock("../../src/utils/AuthUtil", () => ({ isSuperAdmin: () => false }));
 jest.mock("../../src/utils/FlyerValidationUtil", () => ({
   ...jest.requireActual("../../src/utils/FlyerValidationUtil"),
