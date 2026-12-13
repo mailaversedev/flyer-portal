@@ -1,4 +1,5 @@
 const express = require("express");
+const { normalizeGoogleBusinessLinks } = require("../../services/googleBusinessLinks");
 
 module.exports = function createCompanyRouter(context) {
   const { db, authenticateToken } = context;
@@ -19,6 +20,8 @@ module.exports = function createCompanyRouter(context) {
         coverPhotos,
         introduction,
         website,
+        googlePlaceId,
+        googleReviewUrl,
       } = req.body;
 
       const staffDoc = await db.collection("staffs").doc(userId).get();
@@ -35,10 +38,42 @@ module.exports = function createCompanyRouter(context) {
       }
 
       const companyRef = db.collection("companies").doc(staffData.companyId);
+      const companyDoc = await companyRef.get();
+      if (!companyDoc.exists) {
+        return res.status(404).json({ success: false, message: "Company not found" });
+      }
+      const currentCompany = companyDoc.data() || {};
 
       const updateData = {
         updatedAt: new Date().toISOString(),
       };
+      const locationChanged = ["name", "companyDisplayName", "district", "address"].some(
+        (field) =>
+          req.body[field] !== undefined &&
+          req.body[field] !== (currentCompany[field] || ""),
+      );
+      if (googlePlaceId !== undefined || googleReviewUrl !== undefined) {
+        const links = normalizeGoogleBusinessLinks(
+          googlePlaceId === undefined ? currentCompany.googlePlaceId || "" : googlePlaceId,
+          googleReviewUrl === undefined ? currentCompany.googleReviewUrl || "" : googleReviewUrl,
+        );
+        if (!links) {
+          return res.status(400).json({
+            success: false,
+            message: "Enter a valid Google Place ID and Google review link",
+          });
+        }
+        Object.assign(updateData, links);
+      }
+      const linksChanged =
+        updateData.googlePlaceId !== undefined &&
+        (updateData.googlePlaceId !== (currentCompany.googlePlaceId || "") ||
+          updateData.googleReviewUrl !== (currentCompany.googleReviewUrl || ""));
+      if (locationChanged || linksChanged) {
+        updateData.googleLinksVerified = false;
+        updateData.googleLinksVerifiedAt = "";
+        updateData.googleLinksVerifiedBy = "";
+      }
       if (companyDisplayName !== undefined) {
         updateData.companyDisplayName = companyDisplayName;
       }

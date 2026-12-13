@@ -4,6 +4,7 @@ const {
   createCompanyWalletTransaction,
   ensureCompanyWalletInTransaction,
 } = require("../../services/companyWalletService");
+const { normalizeGoogleBusinessLinks } = require("../../services/googleBusinessLinks");
 
 const companyCreatedAtMillis = (value) =>
   (typeof value?.toMillis === "function" ? value.toMillis() : Date.parse(value)) || 0;
@@ -59,6 +60,9 @@ module.exports = function createCompaniesRouter(context) {
           contact: data.contact || "",
           address: data.address || "",
           website: data.website || "",
+          googlePlaceId: data.googlePlaceId || "",
+          googleReviewUrl: data.googleReviewUrl || "",
+          googleLinksVerified: data.googleLinksVerified === true,
           createdAt: data.createdAt || null,
           updatedAt: data.updatedAt || null,
           isActive: data.isActive !== false,
@@ -88,6 +92,55 @@ module.exports = function createCompaniesRouter(context) {
         success: false,
         message: "Failed to fetch companies",
         error: error.message,
+      });
+    }
+  });
+
+  router.post("/companies/:companyId/verify-google-links", async (req, res) => {
+    try {
+      const { companyId } = req.params;
+      if (typeof req.body?.verified !== "boolean") {
+        return res.status(400).json({
+          success: false,
+          message: "Verification status must be true or false",
+        });
+      }
+
+      const companyRef = db.collection("companies").doc(companyId);
+      const companyDoc = await companyRef.get();
+      if (!companyDoc.exists) {
+        return res.status(404).json({ success: false, message: "Company not found" });
+      }
+
+      const company = companyDoc.data() || {};
+      if (req.body.verified) {
+        const links = normalizeGoogleBusinessLinks(
+          company.googlePlaceId || "",
+          company.googleReviewUrl || "",
+        );
+        if (!links || (!links.googlePlaceId && !links.googleReviewUrl)) {
+          return res.status(400).json({
+            success: false,
+            message: "Company must have valid Google links before verification",
+          });
+        }
+      }
+
+      const verification = {
+        googleLinksVerified: req.body.verified,
+        googleLinksVerifiedAt: req.body.verified ? new Date().toISOString() : "",
+        googleLinksVerifiedBy: req.body.verified
+          ? req.user?.username || req.user?.userId || ""
+          : "",
+      };
+      await companyRef.update(verification);
+
+      return res.status(200).json({ success: true, data: verification });
+    } catch (error) {
+      console.error("Error verifying company Google links:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to update Google link verification",
       });
     }
   });

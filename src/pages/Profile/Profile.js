@@ -23,6 +23,8 @@ const Profile = () => {
   const [address, setAddress] = useState("");
   const [contact, setContact] = useState("");
   const [website, setWebsite] = useState("");
+  const [googlePlaceId, setGooglePlaceId] = useState("");
+  const [googleReviewUrl, setGoogleReviewUrl] = useState("");
   const [introduction, setIntroduction] = useState("");
   const [companyIconFile, setCompanyIconFile] = useState(null);
   const [currentIcon, setCurrentIcon] = useState("");
@@ -89,6 +91,8 @@ const Profile = () => {
         setAddress(parsedCompany.address || "");
         setContact(parsedCompany.contact || "");
         setWebsite(parsedCompany.website || "");
+        setGooglePlaceId(parsedCompany.googlePlaceId || "");
+        setGoogleReviewUrl(parsedCompany.googleReviewUrl || "");
         setIntroduction(parsedCompany.introduction || "");
         setCurrentIcon(parsedCompany.icon || "");
         setCurrentCoverPhotos(
@@ -199,6 +203,8 @@ const Profile = () => {
         website: website.trim(),
         introduction: introduction.trim(),
         coverPhotos: companyCoverPhotoUrls,
+        googlePlaceId: googlePlaceId.trim(),
+        googleReviewUrl: googleReviewUrl.trim(),
       });
 
       markPendingLocale(locale);
@@ -221,6 +227,12 @@ const Profile = () => {
           website: website.trim(),
           introduction: introduction.trim(),
           coverPhotos: companyCoverPhotoUrls,
+          googlePlaceId: googlePlaceId.trim(),
+          googleReviewUrl: googleReviewUrl.trim(),
+          googleLinksVerified:
+            response.data?.googleLinksVerified ??
+            storedCompany.googleLinksVerified ??
+            false,
         };
         localStorage.setItem("company", JSON.stringify(updatedCompany));
         ApiService.setCurrentCompany(updatedCompany);
@@ -480,6 +492,51 @@ const Profile = () => {
               onChange={(e) => setAddress(e.target.value)}
               placeholder={t("login.companyAddressPlaceholder")}
             />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="googlePlaceId">{t("profilePage.googlePlaceId")}</label>
+            <p className="form-hint">{t("profilePage.googlePlaceIdHint")}</p>
+            <input
+              type="text"
+              id="googlePlaceId"
+              value={googlePlaceId}
+              onChange={(e) => setGooglePlaceId(e.target.value)}
+              maxLength={256}
+              autoComplete="off"
+            />
+            <p className="form-hint">
+              <a
+                href="https://developers.google.com/maps/documentation/javascript/examples/places-placeid-finder"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("profilePage.googlePlaceIdFinder")}
+              </a>
+            </p>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="googleReviewUrl">{t("profilePage.googleReviewUrl")}</label>
+            <p className="form-hint">{t("profilePage.googleReviewUrlHint")}</p>
+            <input
+              type="url"
+              id="googleReviewUrl"
+              value={googleReviewUrl}
+              onChange={(e) => setGoogleReviewUrl(e.target.value)}
+              maxLength={2048}
+              placeholder="https://g.page/r/.../review"
+              autoComplete="url"
+            />
+            <p className="form-hint">
+              <a
+                href="https://support.google.com/business/answer/3474122"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("profilePage.googleReviewLinkHelp")}
+              </a>
+            </p>
           </div>
 
           <div className="form-group">

@@ -485,6 +485,16 @@ class ApiService {
     });
   }
 
+  static async setCompanyGoogleLinksVerified(companyId, verified) {
+    return this.makeRequest(
+      `/api/admin/companies/${encodeURIComponent(companyId)}/verify-google-links`,
+      {
+        method: "POST",
+        body: JSON.stringify({ verified }),
+      },
+    );
+  }
+
   static async getAdminVouchers(limit = 100, direction = "desc") {
     return this.makeRequest(
       `/api/admin/vouchers?limit=${limit}&direction=${direction}`,

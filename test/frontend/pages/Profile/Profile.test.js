@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import i18n from "../../../../src/i18n";
 import ApiService from "../../../../src/services/ApiService";
@@ -10,6 +10,9 @@ jest.mock("../../../../src/services/ApiService", () => ({
   default: {
     getCompanyIndustries: jest.fn(),
     getDistricts: jest.fn(),
+    updateCompanyProfile: jest.fn(),
+    updateStaffProfile: jest.fn(),
+    setCurrentCompany: jest.fn(),
   },
 }));
 
@@ -19,6 +22,11 @@ beforeEach(() => {
   delete process.env.REACT_APP_JETSO_SITE_URL;
   ApiService.getCompanyIndustries.mockResolvedValue({ success: true, data: [] });
   ApiService.getDistricts.mockResolvedValue({ success: true, data: [] });
+  ApiService.updateCompanyProfile.mockResolvedValue({
+    success: true,
+    data: { googleLinksVerified: false },
+  });
+  ApiService.updateStaffProfile.mockResolvedValue({ success: true });
 });
 
 afterEach(async () => {
@@ -34,12 +42,13 @@ afterEach(async () => {
 const renderProfile = async (company, locale = "en") => {
   localStorage.setItem("company", JSON.stringify(company));
   await i18n.changeLanguage(locale);
-  render(
+  const result = render(
     <MemoryRouter initialEntries={["/profile"]}>
       <Profile />
     </MemoryRouter>,
   );
   await screen.findByText(i18n.t("profilePage.selectIndustry"));
+  return result;
 };
 
 test.each([
@@ -68,4 +77,36 @@ test("does not show a preview when no company ID is available", async () => {
   await renderProfile({ name: "Test Merchant" });
 
   expect(screen.queryByRole("link", { name: "Preview on Jetso" })).not.toBeInTheDocument();
+});
+
+test("saves the merchant Google Place ID and review URL with the company profile", async () => {
+  ApiService.getCompanyIndustries.mockResolvedValue({
+    success: true,
+    data: ["Retail"],
+  });
+  const { container } = await renderProfile({
+    id: "merchant-1",
+    name: "Test Merchant",
+    nature: "Retail",
+    googlePlaceId: "ChIJVVWZa7cABDQRJognrpCdjeQ",
+    googleReviewUrl: "https://g.page/r/CSaIJ66QnY3kEBM/review",
+  });
+
+  expect(screen.getByLabelText("Google Maps Place ID")).toHaveValue(
+    "ChIJVVWZa7cABDQRJognrpCdjeQ",
+  );
+  expect(screen.getByLabelText("Google review link")).toHaveValue(
+    "https://g.page/r/CSaIJ66QnY3kEBM/review",
+  );
+
+  fireEvent.submit(container.querySelector("form"));
+
+  await waitFor(() => {
+    expect(ApiService.updateCompanyProfile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        googlePlaceId: "ChIJVVWZa7cABDQRJognrpCdjeQ",
+        googleReviewUrl: "https://g.page/r/CSaIJ66QnY3kEBM/review",
+      }),
+    );
+  });
 });

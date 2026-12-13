@@ -165,6 +165,38 @@ const PlatformAdminCompaniesPage = () => {
     }
   };
 
+  const handleGoogleLinksVerification = async (company, verified) => {
+    try {
+      setManagingCompanyId(company.id);
+      setGrantFeedback(null);
+      const response = await ApiService.setCompanyGoogleLinksVerified(
+        company.id,
+        verified,
+      );
+      const update = {
+        googleLinksVerified: response.data.googleLinksVerified,
+      };
+      setCompanies((prev) =>
+        prev.map((item) => item.id === company.id ? { ...item, ...update } : item),
+      );
+      search.setData((prev) =>
+        prev.map((item) => item.id === company.id ? { ...item, ...update } : item),
+      );
+      setGrantFeedback({
+        type: "success",
+        message: t(verified ? "adminPage.googleLinksVerified" : "adminPage.googleLinksRevoked"),
+      });
+    } catch (verificationError) {
+      console.error("Failed to update company Google link verification", verificationError);
+      setGrantFeedback({
+        type: "error",
+        message: verificationError.message || t("adminPage.googleLinksVerificationError"),
+      });
+    } finally {
+      setManagingCompanyId("");
+    }
+  };
+
   return (
     <div className="platform-admin-page">
       {grantFeedback && (
@@ -184,6 +216,7 @@ const PlatformAdminCompaniesPage = () => {
                   companies={search.data}
                   managingCompanyId={managingCompanyId}
                   onManageCompany={handleOpenManageModal}
+                  onVerifyGoogleLinks={handleGoogleLinksVerification}
                   t={t}
                 />
               )}
@@ -198,6 +231,7 @@ const PlatformAdminCompaniesPage = () => {
               companies={companies}
               managingCompanyId={managingCompanyId}
               onManageCompany={handleOpenManageModal}
+              onVerifyGoogleLinks={handleGoogleLinksVerification}
               t={t}
             />
           )}
