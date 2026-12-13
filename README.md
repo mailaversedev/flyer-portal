@@ -285,11 +285,15 @@ status changes, and public links, still work separately.
 
 ## Merchant products
 
-The profile area has Profile and Products tabs. The Products tab opens the product
-list, with separate add and edit pages using the same form for image uploads and
-active/inactive status. Only active products appear in the mobile
-company page and Jetso catalog. Public product pages use cursors that remain valid
-when the cursor product is deactivated.
+The profile area has Profile and Products tabs. **Preview on Jetso** on the
+Company Profile tab opens the saved public company page in a new tab. Save any
+changes before previewing them. Company previews use the origin of
+`REACT_APP_JETSO_SITE_URL` when set, or `https://jetso.mailaverse.io` by default.
+
+The Products tab opens the product list, with separate add and edit pages using
+the same form for image uploads and active/inactive status. Only active products
+appear in the mobile company page and Jetso catalog. Public product pages use
+cursors that remain valid when the cursor product is deactivated.
 
 Create the Firestore composite index manually for collection ID `products`,
 **Collection** scope, with `active` ascending and `createdAt` descending. Wait for

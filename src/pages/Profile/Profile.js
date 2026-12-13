@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import ApiService from "../../services/ApiService";
 import ResetPasswordForm from "../../components/Login/ResetPasswordForm";
 import ProfileNavigation from "./ProfileNavigation";
+import { getJetsoCompanyUrl } from "../../utils/JetsoUrlUtil";
 import i18n, {
   applyLocale,
   clearPendingLocale,
@@ -15,6 +16,7 @@ import "./Profile.css";
 const Profile = () => {
   const MAX_COMPANY_COVER_PHOTOS = 5;
   const { t } = useTranslation();
+  const [companyId, setCompanyId] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [companyNature, setCompanyNature] = useState("");
   const [district, setDistrict] = useState("");
@@ -80,6 +82,7 @@ const Profile = () => {
     if (storedCompany) {
       try {
         const parsedCompany = JSON.parse(storedCompany);
+        setCompanyId(parsedCompany.id || "");
         setCompanyName(parsedCompany.name || "");
         setCompanyNature(parsedCompany.nature || "");
         setDistrict(parsedCompany.district || "");
@@ -264,20 +267,38 @@ const Profile = () => {
     setCompanyCoverFiles(files);
   };
 
+  const jetsoCompanyUrl = getJetsoCompanyUrl(
+    companyId,
+    normalizeLocale(i18n.resolvedLanguage),
+  );
+
   return (
     <div className="profile-container">
       <ProfileNavigation />
       <div className="profile-card">
         <div className="profile-header">
           <h2>{t("profilePage.title")}</h2>
-          <button
-            type="button"
-            className="password-reset-trigger"
-            ref={passwordResetTriggerRef}
-            onClick={() => setShowPasswordReset(true)}
-          >
-            {t("profilePage.resetPassword")}
-          </button>
+          <div className="profile-header-actions">
+            {jetsoCompanyUrl && (
+              <a
+                className="profile-preview-link"
+                href={jetsoCompanyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={t("profilePage.previewOnJetsoHint")}
+              >
+                {t("profilePage.previewOnJetso")}
+              </a>
+            )}
+            <button
+              type="button"
+              className="password-reset-trigger"
+              ref={passwordResetTriggerRef}
+              onClick={() => setShowPasswordReset(true)}
+            >
+              {t("profilePage.resetPassword")}
+            </button>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="profile-form">

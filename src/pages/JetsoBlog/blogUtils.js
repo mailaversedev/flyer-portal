@@ -1,3 +1,5 @@
+export { getJetsoPostUrl } from "../../utils/JetsoUrlUtil";
+
 export const BLOG_BODY_VERSION = 1;
 export const BLOG_MAX_IMAGES = 20;
 export const BLOG_MAX_SERIALIZED_BYTES = 500 * 1024;
@@ -177,12 +179,4 @@ export const toIsoDateTime = (value) => {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
-};
-
-export const getJetsoPostUrl = (postId) => {
-  const configured = process.env.REACT_APP_JETSO_SITE_URL
-    || "https://jetso.mailaverse.io/blog/:id";
-  const encodedId = encodeURIComponent(postId);
-  if (configured.includes(":id")) return configured.replaceAll(":id", encodedId);
-  return `${configured.replace(/\/+$/, "")}/${encodedId}`;
 };

@@ -243,6 +243,8 @@
   },
   "profilePage": {
     "title": "公司資料",
+    "previewOnJetso": "在 Jetso 預覽",
+    "previewOnJetsoHint": "在新分頁開啟已儲存的公司資料。",
     "displayName": "用戶顯示名稱",
     "companyDisplayName": "商戶顯示名稱",
     "companyName": "公司名稱",

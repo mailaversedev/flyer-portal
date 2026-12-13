@@ -240,6 +240,8 @@
   },
   "profilePage": {
     "title": "Company Profile",
+    "previewOnJetso": "Preview on Jetso",
+    "previewOnJetsoHint": "Opens your saved company profile in a new tab.",
     "displayName": "User Display Name",
     "companyDisplayName": "Company Display Name",
     "companyName": "Company Name",
