@@ -89,11 +89,14 @@ test("edit an event in its local timezone and submit only changed fields", async
   renderEdit(0);
   expect(await screen.findByLabelText("eventCreation.start")).toHaveValue("2099-06-10T10:00");
   expect(screen.getByAltText("eventCreation.preview")).toHaveAttribute("src", "https://example.com/original.png");
-  expect(await screen.findByRole("option", { name: "Merchant" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByLabelText("eventCreation.merchant")).toBeEnabled());
+  fireEvent.focus(screen.getByLabelText("eventCreation.merchant"));
+  change("eventCreation.merchant", "erch");
+  fireEvent.click(await screen.findByRole("option", { name: "Merchant" }));
   change("eventCreation.end", "2099-06-10T13:00");
   fireEvent.click(screen.getByRole("button", { name: "creation.saveChanges" }));
   expect(await screen.findByText("flyer admin list")).toBeInTheDocument();
-  expect(ApiService.updateFlyer).toHaveBeenCalledWith("event-id", { endsAt: "2099-06-10T05:00:00.000Z" });
+  expect(ApiService.updateFlyer).toHaveBeenCalledWith("event-id", { companyId: "merchant", endsAt: "2099-06-10T05:00:00.000Z" });
 });
 
 test("edit existing event copy after an application while enrollment fields are locked", async () => {
@@ -143,9 +146,11 @@ test("uses the original event fields and publishes through event targeting witho
   expect(screen.queryByText("flyerContent.optionalCoupon")).not.toBeInTheDocument();
   expect(screen.getByLabelText("eventCreation.eventTitle")).toHaveAttribute("maxlength", "160");
   expect(screen.getByLabelText("eventCreation.description")).toHaveAttribute("maxlength", "5000");
+  fireEvent.focus(screen.getByLabelText("eventCreation.merchant"));
   await screen.findByRole("option", { name: "Merchant" });
   expect(screen.queryByRole("option", { name: "Inactive" })).not.toBeInTheDocument();
-  change("eventCreation.merchant", "merchant");
+  change("eventCreation.merchant", "erch");
+  fireEvent.click(screen.getByRole("option", { name: "Merchant" }));
   await proceedToTargeting();
   expect(ApiService.generateLeaflet).toHaveBeenCalledWith(expect.objectContaining({
     aspectRatio: "1:1", resolution: "1K", flyerPrompts: "A neighbourhood gathering",

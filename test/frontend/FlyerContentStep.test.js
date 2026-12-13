@@ -16,6 +16,17 @@ function Editor({ editorRef, ...props }) {
 
 beforeEach(() => jest.clearAllMocks());
 
+test("the leaflet merchant search updates the company ID", () => {
+  const onUpdate = jest.fn();
+  render(<FlyerContentStep data={createCreativeDefaults()} onUpdate={onUpdate}
+    isSuperAdminUser merchantOptions={[{ id: "shop-1", companyDisplayName: "Example Shop" }]} />);
+  const input = screen.getByLabelText("common.merchant");
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value: "shop" } });
+  fireEvent.click(screen.getByRole("option", { name: "Example Shop" }));
+  expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ companyId: "shop-1" }));
+});
+
 test("the shared editor preserves Read validation and editable content", () => {
   const ref = createRef();
   render(<Editor editorRef={ref} />);

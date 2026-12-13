@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, RefreshCw } from "lucide-react";
 
@@ -14,6 +14,7 @@ import {
   getStoredCompanyNature,
 } from "../../utils/LeafletNormalizationUtil";
 import FlyerPreview from "./FlyerPreview";
+import MerchantSelect from "../MerchantSelect";
 import eventUtils from "../../utils/EventCreationUtil";
 import { ALL_DISTRICTS } from "../../utils/DistrictTargeting";
 
@@ -45,6 +46,7 @@ const TargetBudget = ({
   onTopUp,
 }) => {
   const { t, i18n } = useTranslation();
+  const merchantId = useId();
   const showNoRewardOption = isSuperAdmin();
   const formData = {
     district: data?.targetBudget?.district ?? data?.district ?? "",
@@ -340,24 +342,17 @@ const TargetBudget = ({
             <>
               {isSuperAdminUser && (
                 <div className="form-group">
-                  <label className="form-label">{t("common.merchant")}</label>
-                  <div className="select-wrapper">
-                    <select
-                      className="form-select"
-                      value={data.companyId || ""}
-                      onChange={(e) =>
-                        handleContentChange("companyId", e.target.value)
-                      }
-                      disabled={merchantOptions.length === 0}
-                    >
-                      <option value="">{t("common.pleaseSelect")}</option>
-                      {merchantOptions.map((company) => (
-                        <option key={company.id} value={company.id}>
-                          {company.companyDisplayName || company.name || company.id}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <label className="form-label" htmlFor={merchantId}>{t("common.merchant")}</label>
+                  <MerchantSelect
+                    id={merchantId}
+                    value={data.companyId || ""}
+                    onChange={(value) => handleContentChange("companyId", value)}
+                    disabled={merchantOptions.length === 0}
+                    emptyLabel={t("common.pleaseSelect")}
+                    options={merchantOptions.map((company) => ({
+                      value: company.id, label: company.companyDisplayName || company.name || company.id,
+                    }))}
+                  />
                 </div>
               )}
 

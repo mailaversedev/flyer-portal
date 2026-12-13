@@ -25,6 +25,18 @@ beforeEach(() => {
   });
 });
 
+test("direct upload merchant search updates the selected company", async () => {
+  const onUpdate = jest.fn();
+  render(<TargetBudget data={{}} onUpdate={onUpdate} isDirectUpload isSuperAdminUser
+    merchantOptions={[{ id: "shop-1", companyDisplayName: "Example Shop" }]} />);
+  const input = screen.getByLabelText("common.merchant");
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value: "shop" } });
+  fireEvent.click(screen.getByRole("option", { name: "Example Shop" }));
+  expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ companyId: "shop-1" }));
+  await screen.findByRole("option", { name: "Wan Chai" });
+});
+
 test("event rewards toggle enables a platform-funded budget and QR confirmation", async () => {
   function Form() {
     const [data, setData] = useState({

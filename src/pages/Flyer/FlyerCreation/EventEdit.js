@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import ApiService from "../../../services/ApiService";
+import MerchantSelect from "../../../components/MerchantSelect";
 import { isSuperAdmin } from "../../../utils/AuthUtil";
 import eventUtils from "../../../utils/EventCreationUtil";
 import "./Leaflet.css";
@@ -124,10 +125,11 @@ const EventEditForm = ({ flyerId }) => {
                     {!canEditEnrollment && <p className="event-hint">{t("eventCreation.enrollmentLocked")}</p>}
                     <div className="form-group">
                       <label className="form-label" htmlFor="edit-event-organizer">{t("eventCreation.merchant")}</label>
-                      <select id="edit-event-organizer" className="form-select" disabled={!merchantsLoaded || record.rewardPolicy === "event_checkin_v1"}
-                        value={data.companyId} onChange={(event) => update("companyId", event.target.value)}>
-                        {organizers.map((company) => <option key={company.id} value={company.id}>{company.companyDisplayName || company.name}</option>)}
-                      </select>
+                      <MerchantSelect id="edit-event-organizer" disabled={!merchantsLoaded || record.rewardPolicy === "event_checkin_v1"}
+                        value={data.companyId} onChange={(value) => update("companyId", value)}
+                        options={organizers.map((company) => ({
+                          value: company.id, label: company.companyDisplayName || company.name || company.id,
+                        }))} />
                     </div>
                     {[
                       ...dates.map(([field, label]) => [field, label, "datetime-local"]),

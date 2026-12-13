@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import ApiService from "../../services/ApiService";
+import MerchantSelect from "../../components/MerchantSelect";
 import { isSuperAdmin } from "../../utils/AuthUtil";
 import BlogRichTextEditor from "./BlogRichTextEditor";
 import {
@@ -475,12 +476,13 @@ const JetsoBlogEditorPage = () => {
         <aside className="jetso-blog-form-aside">
           <section className="jetso-blog-form-card">
             <h3>{t("jetsoBlog.publishSettings")}</h3>
-            <label className="jetso-blog-field">
-              {t("jetsoBlog.merchantAttribution")}
-              <select
+            <div className="jetso-blog-field">
+              <label htmlFor="blog-merchant">{t("jetsoBlog.merchantAttribution")}</label>
+              <MerchantSelect
+                id="blog-merchant"
                 value={draft.companyId || ""}
-                onChange={(event) => {
-                  const companyId = event.target.value || null;
+                onChange={(value) => {
+                  const companyId = value || null;
                   setDraftValue((current) => ({
                     ...current,
                     companyId,
@@ -490,11 +492,12 @@ const JetsoBlogEditorPage = () => {
                   }));
                 }}
                 disabled={formLocked}
-              >
-                <option value="">{t("jetsoBlog.noMerchant")}</option>
-                {companies.map((company) => <option value={company.id} key={company.id}>{company.name || company.displayName || company.id}</option>)}
-              </select>
-            </label>
+                emptyLabel={t("jetsoBlog.noMerchant")}
+                options={companies.map((company) => ({
+                  value: company.id, label: company.name || company.displayName || company.id,
+                }))}
+              />
+            </div>
             <label className="jetso-blog-checkbox">
               <input type="checkbox" checked={Boolean(draft.hideCompanyDetail)} onChange={(event) => changeField("hideCompanyDetail", event.target.checked)} disabled={formLocked || !draft.companyId} />
               {t("jetsoBlog.hideMerchant")}

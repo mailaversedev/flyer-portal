@@ -41,6 +41,23 @@ describe("Jetso blog authoring pages", () => {
     localStorage.clear();
   });
 
+  test("searches and clears merchant attribution", async () => {
+    ApiService.getAdminCompanies.mockResolvedValue({
+      success: true, data: [{ id: "shop-1", name: "Example Shop" }],
+    });
+    mountRoutes("/jetso-blog/new");
+    const input = screen.getByLabelText("Merchant attribution (optional)");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "shop" } });
+    fireEvent.click(await screen.findByRole("option", { name: "Example Shop" }));
+    expect(input).toHaveValue("Example Shop");
+    expect(screen.getByLabelText("Hide merchant attribution")).not.toBeDisabled();
+    fireEvent.click(input);
+    fireEvent.click(screen.getByRole("option", { name: "No merchant" }));
+    expect(input).toHaveValue("No merchant");
+    expect(screen.getByLabelText("Hide merchant attribution")).toBeDisabled();
+  });
+
   test("lists article status and public link for published records", async () => {
     jest.spyOn(ApiService, "getJetsoBlogPost").mockResolvedValue({
       success: true,

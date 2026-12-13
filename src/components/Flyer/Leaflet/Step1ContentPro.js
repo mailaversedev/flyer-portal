@@ -3,6 +3,7 @@ import { Plus, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import ColorInputField from "./ColorInputField";
+import MerchantSelect from "../../MerchantSelect";
 import { getProLeafletValidationErrors } from "../../../utils/LeafletValidationUtil";
 import { normalizeTypographyEntries } from "../../../utils/LeafletNormalizationUtil";
 import "./Step1Content.css";
@@ -202,24 +203,18 @@ const Step1ContentPro = forwardRef(
       <div className="form-grid">
         {isSuperAdminUser && (
           <div className="form-group full-width">
-            <label className="form-label">{t("common.merchant")}</label>
-            <div className="select-wrapper">
-              <select
-                aria-label={t("common.merchant")}
-                className={`form-select ${errors.companyId ? "error" : ""}`}
-                value={selectedCompanyId}
-                onChange={(e) => handleInputChange("companyId", e.target.value)}
-                disabled={merchantOptions.length === 0}
-              >
-                <option value="">{t("common.pleaseSelect")}</option>
-                {merchantOptions.map((company) => (
-                  <option key={company.id} value={company.id}>
-                    {company.companyDisplayName || company.name || company.id}
-                  </option>
-                ))}
-              </select>
-              <ChevronRight className="select-icon" size={16} />
-            </div>
+            <label className="form-label" htmlFor={`${inputId}-merchant`}>{t("common.merchant")}</label>
+            <MerchantSelect
+              id={`${inputId}-merchant`}
+              className={errors.companyId ? "error" : ""}
+              value={selectedCompanyId}
+              onChange={(value) => handleInputChange("companyId", value)}
+              disabled={merchantOptions.length === 0}
+              emptyLabel={t("common.pleaseSelect")}
+              options={merchantOptions.map((company) => ({
+                value: company.id, label: company.companyDisplayName || company.name || company.id,
+              }))}
+            />
             {errors.companyId && (
               <span className="error-message">{errors.companyId}</span>
             )}

@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import ApiService from "../../../services/ApiService";
 import { isSuperAdmin } from "../../../utils/AuthUtil";
 import TargetBudget from "../../../components/Flyer/TargetBudget";
+import MerchantSelect from "../../../components/MerchantSelect";
 import FlyerContentStep from "../../../components/Flyer/FlyerContentStep";
 import { FlyerCreationActions, FlyerCreationSteps } from "../../../components/Flyer/FlyerCreationNavigation";
 import { createCreativeDefaults, getCreativeValidationErrors, mergeFlyerContent, withoutCreativeFiles } from "../../../utils/FlyerContentUtil";
@@ -175,21 +176,15 @@ const EventCreation = () => {
         <h3 className="section-title">{t("eventCreation.detailsStep")}</h3>
         <div className="form-grid">
         <div className="form-group">
-          <label className="form-label">{t("eventCreation.merchant")}</label>
-          <select
-            className="form-select"
-            aria-label={t("eventCreation.merchant")}
-            required
+          <label className="form-label" htmlFor="event-merchant">{t("eventCreation.merchant")}</label>
+          <MerchantSelect
+            id="event-merchant"
             value={data.companyId}
-            onChange={(event) => update("companyId", event.target.value)}
-          >
-            <option value={eventUtils.MAILAVERSE_ORGANIZER.id}>Mailaverse</option>
-            {companies.filter((company) => company.id !== eventUtils.MAILAVERSE_ORGANIZER.id).map((company) => (
-              <option key={company.id} value={company.id}>
-                {company.companyDisplayName || company.name}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => update("companyId", value)}
+            options={[eventUtils.MAILAVERSE_ORGANIZER, ...companies.filter((company) => company.id !== eventUtils.MAILAVERSE_ORGANIZER.id)].map((company) => ({
+              value: company.id, label: company.companyDisplayName || company.name || company.id,
+            }))}
+          />
         </div>
         <div className="form-group">
           <label className="form-label" htmlFor="event-icon">{t("eventCreation.icon")}</label>
