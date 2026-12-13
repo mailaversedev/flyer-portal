@@ -33,6 +33,7 @@ function createAppCheckMonitor({
           }, verificationTimeoutMs);
         }),
       ]);
+      req.verifiedAppCheck = true;
       log({ ...entry, outcome: "verified", appId: decoded.app_id });
     } catch (error) {
       log({

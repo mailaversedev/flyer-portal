@@ -1,7 +1,7 @@
 import React, { useId } from "react";
 import { useTranslation } from "react-i18next";
 
-export const QRWebsiteField = ({ value, error, onChange, required = true }) => {
+export const QRWebsiteField = ({ value, error, onChange, required = true, readOnly = false }) => {
   const { t } = useTranslation();
   const id = useId();
 
@@ -13,6 +13,7 @@ export const QRWebsiteField = ({ value, error, onChange, required = true }) => {
         className={`form-input ${error ? "error" : ""}`}
         type="url"
         required={required}
+        readOnly={readOnly}
         placeholder={t("qrGeneration.websitePlaceholder")}
         value={value || ""}
         onChange={(event) => onChange("website", event.target.value)}
@@ -56,7 +57,7 @@ const QRDetails = ({ data, errors, onChange, includeCopy = false }) => {
         </div>
         {fields.map(([field, label, placeholder]) => {
           if (field === "website") {
-            return <QRWebsiteField key={field} value={data.website} error={errors.website} onChange={onChange} required={!includeCopy} />;
+            return <QRWebsiteField key={field} value={data.website} error={errors.website} onChange={onChange} required={!includeCopy} readOnly={data.qrDestination === "jetso"} />;
           }
           const multiline = ["header", "productDescriptions", "promotionMessage"].includes(field);
           const Input = multiline ? "textarea" : "input";

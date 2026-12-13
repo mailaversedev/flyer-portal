@@ -5,6 +5,10 @@ const { v4: uuidv4 } = require("uuid");
 
 const { authenticateToken } = require("./auth");
 const { calculateLotteryMetricsFromHkd } = require("../config/lotteryConfig");
+const {
+  JETSO_SCAN_POLICY, SCAN_SESSIONS, isJetsoScanEligible, sessionId,
+  parseScanClaim, isValidScanClaim, beginJetsoScan,
+} = require("../services/jetsoScanRewards");
 
 const router = express.Router();
 const db = getDb();
@@ -85,6 +89,16 @@ async function claimLottery(req, res) {
     }
 
     const flyer = flyerDoc.data();
+    let jetsoClaim;
+    if (flyer.rewardPolicy === JETSO_SCAN_POLICY) {
+      res.set("Cache-Control", "no-store");
+      jetsoClaim = req.method === "POST" && req.verifiedAppCheck && parseScanClaim(req.body?.jetsoClaim);
+      if (!jetsoClaim) {
+        return res.status(403).json({ success: false, message: "Claim your scan reward from the Jetso company page in the Mailaverse app" });
+      }
+    } else if (req.body?.jetsoClaim !== undefined) {
+      return res.status(403).json({ success: false, message: "Invalid Jetso scan reward claim" });
+    }
 
     if (flyer?.rewardPolicy === "event_checkin_v1") {
       return res.status(409).json({
@@ -147,6 +161,16 @@ async function claimLottery(req, res) {
 
     // --- Transaction for idempotency and atomicity ---
     const result = await db.runTransaction(async (transaction) => {
+      if (jetsoClaim) {
+        const currentFlyer = await transaction.get(flyerRef);
+        const sessionDoc = await transaction.get(db.collection(SCAN_SESSIONS).doc(sessionId(jetsoClaim.ticket)));
+        const current = currentFlyer.exists ? currentFlyer.data() : null;
+        const session = sessionDoc.exists ? sessionDoc.data() : null;
+        if (!isValidScanClaim(session, { userId, flyerId, proof: jetsoClaim.proof }) ||
+            session.companyId !== current?.companyId || !isJetsoScanEligible(current, session.website)) {
+          throw Object.assign(new Error("Flyer is no longer eligible for this scan reward"), { status: 409 });
+        }
+      }
       if (flyer.rewardPolicy === "qr_scan_v1") {
         const currentFlyer = await transaction.get(flyerRef);
         const current = currentFlyer.exists ? currentFlyer.data() : null;
@@ -416,6 +440,14 @@ async function claimLottery(req, res) {
   }
 }
 
+router.post("/jetso-scan", authenticateToken, async (req, res) => {
+  try {
+    return await beginJetsoScan(req, res, db);
+  } catch (error) {
+    console.error("Unable to start Jetso scan reward:", error);
+    return res.status(500).json({ success: false, message: "Unable to start Jetso scan reward" });
+  }
+});
 router.get("/", authenticateToken, claimLottery);
 router.post("/", authenticateToken, claimLottery);
 

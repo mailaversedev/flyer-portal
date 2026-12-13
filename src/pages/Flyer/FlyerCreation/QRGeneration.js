@@ -18,9 +18,10 @@ import useFlyerGenerationWallet from "../../../hooks/useFlyerGenerationWallet";
 import useFlyerPosting from "../../../hooks/useFlyerPosting";
 import CreditRequestModal from "../../Wallet/CreditRequestModal";
 import ApiService from "../../../services/ApiService";
-import { isSuperAdmin } from "../../../utils/AuthUtil";
+import { getStoredUser, isSuperAdmin } from "../../../utils/AuthUtil";
 import { createCreativeDefaults, getCreativeValidationErrors, mergeFlyerContent, withoutCreativeFiles } from "../../../utils/FlyerContentUtil";
 import { generateFlyerCover } from "../../../utils/FlyerCoverGeneration";
+import { getJetsoCompanyUrl } from "../../../utils/JetsoUrlUtil";
 import "./QRGeneration.css";
 
 const DEFAULT_QR_DATA = {
@@ -30,6 +31,7 @@ const DEFAULT_QR_DATA = {
   adType: "",
   location: "",
   website: "",
+  qrDestination: "custom",
   startingDate: "",
   header: "",
   adContent: "",
@@ -79,6 +81,8 @@ const QRGeneration = () => {
     useFlyerPosting();
   const navigate = useNavigate();
   const step1Ref = useRef(null);
+  const jetsoUrl = getJetsoCompanyUrl(getStoredUser()?.companyId || ApiService.getCurrentCompany()?.id);
+  const qrWebsite = qrData.qrDestination === "jetso" ? jetsoUrl : qrData.website.trim();
 
   useEffect(() => {
     if (!isEditMode) {
@@ -126,7 +130,7 @@ const QRGeneration = () => {
   const validateRequiredFields = () => {
     const newErrors = {};
 
-    if (!qrData.website || qrData.website.trim() === "") {
+    if (!qrWebsite) {
       newErrors.website = t("qrGeneration.websiteRequired");
     }
 
@@ -253,6 +257,7 @@ const QRGeneration = () => {
       const { adContent, ...persistentQrData } = withoutCreativeFiles(qrData);
       const finalQrData = {
         ...persistentQrData,
+        website: qrWebsite,
         productDescriptions: adContent,
         scheduledAt:
           qrData.scheduledAt || qrData.targetBudget?.scheduledAt || null,
@@ -349,7 +354,26 @@ const QRGeneration = () => {
                   generationEstimate={{ isExempt: isSuperAdminUser, walletSummary, isWalletLoading }}
                 >
                   <div className="content-section">
-                    <QRWebsiteField value={qrData.website} error={errors.website} onChange={handleInputChange} />
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="qr-destination">{t("qrGeneration.destination")}</label>
+                      <select
+                        id="qr-destination"
+                        className="form-select"
+                        value={qrData.qrDestination}
+                        onChange={(event) => {
+                          handleInputChange("qrDestination", event.target.value);
+                          setErrors((previous) => ({ ...previous, website: undefined }));
+                        }}
+                      >
+                        <option value="custom">{t("qrGeneration.customDestination")}</option>
+                        <option value="jetso" disabled={!jetsoUrl}>{t("qrGeneration.jetsoDestination")}</option>
+                      </select>
+                    </div>
+                    {qrData.qrDestination === "jetso" ? (
+                      <p>{qrWebsite}<br />{t("qrGeneration.jetsoRewardHint")}</p>
+                    ) : (
+                      <QRWebsiteField value={qrData.website} error={errors.website} onChange={handleInputChange} />
+                    )}
                   </div>
                 </FlyerContentStep>
               ))}
@@ -404,7 +428,7 @@ const QRGeneration = () => {
             step={currentStep} withCoupons busy={Boolean(loading)}
             onBack={handleBack} onNext={currentStep === 1 ? handleProceedToQRCode : handleNext}
             onPublish={handleCreate} nextLabel={t("qrGeneration.proceedToQr")}
-            nextDisabled={Boolean(errors.website) || !qrData.website.trim()}
+            nextDisabled={Boolean(errors.website) || !qrWebsite}
           />
         )}
       </div>
@@ -414,7 +438,7 @@ const QRGeneration = () => {
       )}
       {!isEditMode && showQRModal && (
         <QRCodeModal
-          website={qrData.website}
+          website={qrWebsite}
           companyIcon={ApiService.getCurrentCompany()?.icon}
           appearance={qrAppearance}
           setAppearance={setQrAppearance}

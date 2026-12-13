@@ -22,6 +22,25 @@ person from using multiple devices or accounts.
 
 ## QR flyer downloads
 
+When creating a QR flyer, choose **Custom URL** or **Default: Jetso company page**.
+The destination type is locked at publication. A Jetso URL is also locked so
+printed QR codes keep working. Existing QR flyers keep their current behavior.
+
+A Jetso QR is an ordinary HTTPS company link. Scanning it with the phone camera
+or while signed out opens the public page without paying a reward. A signed-in
+scan in the updated app opens the same page with **Claim Reward**. The button
+returns to the app, which submits the claim for the same account. The scan
+session expires after 10 minutes, and the wallet can be credited only once per
+account per flyer. A static QR does not verify physical presence.
+
+For deployment, use the same HTTPS Jetso origin for the portal API
+(`JETSO_SITE_URL`), portal build (`REACT_APP_JETSO_SITE_URL`), and Jetso
+(`PUBLIC_SITE_URL`); the default origin is `https://jetso.mailaverse.io`.
+Jetso and the portal API must share the Firestore database. Enable a Firestore
+TTL policy on `jetsoScanRewardSessions.expiresAt` to clean up expired sessions.
+Both reward requests require a valid Firebase App Check token; verify this
+flow with production-configured iOS and Android builds before publishing.
+
 In the QR flyer creation flow, select **Proceed to QR Code** to customize
 the border titles, QR color, dot and corner styles, and center image. The
 company icon is used by default when available; you can also upload a PNG,

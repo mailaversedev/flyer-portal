@@ -9,6 +9,7 @@ const {
   getLeafletTokenCost,
 } = require("../../config/billingConfig");
 const { calculateLotteryMetricsFromHkd } = require("../../config/lotteryConfig");
+const { getJetsoScanUrl, JETSO_SCAN_POLICY } = require("../../services/jetsoScanRewards");
 const { scheduleFlyerJob } = require("../../services/flyerJobService");
 const { syncCompanyCouponLibraryEntry } = require("../../services/companyCouponLibrary");
 const { prepareFlyerCoupons } = require("../../services/flyerCoupons");
@@ -304,11 +305,29 @@ module.exports = function createCreationRouter(context) {
         hideCompanyDetail: isSuperAdmin,
       };
       delete flyerData.rewardPolicy;
-      if (type === "qr" && !noReward) {
-        if (typeof data.website !== "string" || !data.website.trim()) {
-          return res.status(400).json({ success: false, message: "A QR destination is required for scan rewards" });
+      delete flyerData.qrDestination;
+      if (type === "qr") {
+        const destination = data.qrDestination ?? "custom";
+        if (destination !== "custom" && destination !== "jetso") {
+          return res.status(400).json({ success: false, message: "Invalid QR destination type" });
         }
-        flyerData.rewardPolicy = "qr_scan_v1";
+        if (typeof data.website !== "string" || !data.website.trim()) {
+          return res.status(400).json({ success: false, message: "A QR destination is required" });
+        }
+        flyerData.qrDestination = destination;
+        flyerData.website = data.website.trim();
+        if (destination === "jetso") {
+          const companyId = req.user.companyId;
+          if (!companyId || flyerData.website !== getJetsoScanUrl(companyId)) {
+            return res.status(400).json({ success: false, message: "The QR destination must match your Jetso company page. Generate a new QR and try again." });
+          }
+          const company = await db.collection("companies").doc(companyId).get();
+          if (!company.exists) {
+            return res.status(400).json({ success: false, message: "A Jetso company page is required" });
+          }
+        }
+        if (destination === "jetso") flyerData.rewardPolicy = JETSO_SCAN_POLICY;
+        else if (!noReward) flyerData.rewardPolicy = "qr_scan_v1";
       }
       if (flyerData.targetBudget) {
         flyerData.targetBudget.scheduledAt = parsedScheduledAt;
@@ -657,8 +676,13 @@ module.exports = function createCreationRouter(context) {
           filteredData.adContent = filteredData.productDescriptions;
         }
 
+        if (existingFlyer.type === "qr" && Object.hasOwn(data, "qrDestination") &&
+            data.qrDestination !== (existingFlyer.qrDestination || "custom")) {
+          throw new Error("__QR_DESTINATION_LOCKED__");
+        }
         if (existingFlyer.type === "qr" && Object.hasOwn(filteredData, "website") &&
             filteredData.website !== existingFlyer.website) {
+          if (existingFlyer.qrDestination === "jetso") throw new Error("__QR_DESTINATION_LOCKED__");
           const website = typeof filteredData.website === "string" ? filteredData.website.trim() : null;
           if (website === "" && !existingFlyer.website) {
             delete filteredData.website;
@@ -744,6 +768,9 @@ module.exports = function createCreationRouter(context) {
         },
       });
     } catch (error) {
+      if (error.message === "__QR_DESTINATION_LOCKED__") {
+        return res.status(400).json({ success: false, message: "The QR destination type and Jetso address cannot be changed after publication" });
+      }
       if (error.message === "__INVALID_QR_WEBSITE__") {
         return res.status(400).json({ success: false, message: "Enter a valid HTTP or HTTPS website for this QR flyer" });
       }
