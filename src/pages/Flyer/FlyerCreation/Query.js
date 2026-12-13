@@ -45,7 +45,8 @@ const QueryCreation = () => {
   const isSuperAdminUser = isSuperAdmin();
   const { walletSummary, isWalletLoading, updateAfterBilling } =
     useFlyerGenerationWallet(!isSuperAdminUser && !uploadedFile);
-  const { postFlyer, needsCredit, closeCreditRequest, completeCreditRequest } = useFlyerPosting();
+  const { postFlyer, isCreditRequestOpen, openCreditRequest, closeCreditRequest, completeCreditRequest } =
+    useFlyerPosting();
 
   const updateData = (updates) =>
     setData((previous) => mergeFlyerContent(previous, updates, Boolean(uploadedFile)));
@@ -152,7 +153,14 @@ const QueryCreation = () => {
                 <Step2Survey data={data} onUpdate={updateData} />
               </section>
             </>
-          ) : <TargetBudget data={data} onUpdate={updateData} isFreeAttempt={freeAttempt} />}
+          ) : (
+            <TargetBudget
+              data={data}
+              onUpdate={updateData}
+              isFreeAttempt={freeAttempt}
+              onTopUp={openCreditRequest}
+            />
+          )}
         </div>
         {loading && (
           <div className="loading-indicator-overlay">
@@ -168,7 +176,7 @@ const QueryCreation = () => {
           onNext={prepareImage} onPublish={publish}
         />
       </div>
-      {needsCredit && <CreditRequestModal onClose={closeCreditRequest} onSuccess={completeCreditRequest} />}
+      {isCreditRequestOpen && <CreditRequestModal onClose={closeCreditRequest} onSuccess={completeCreditRequest} />}
     </div>
   );
 };

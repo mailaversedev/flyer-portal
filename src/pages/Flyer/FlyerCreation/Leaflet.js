@@ -275,7 +275,8 @@ const LeafletCreation = () => {
   const [uploadedFile, setUploadedFile] = useState(() => location.state?.uploadedFile || null);
   const { walletSummary, setWalletSummary, isWalletLoading, updateAfterBilling } =
     useFlyerGenerationWallet(!isEditMode && !isSuperAdminUser);
-  const { postFlyer, needsCredit, closeCreditRequest, completeCreditRequest } = useFlyerPosting();
+  const { postFlyer, isCreditRequestOpen, openCreditRequest, closeCreditRequest, completeCreditRequest } =
+    useFlyerPosting();
 
   const tokenCost = getFlyerGenerationTokenCost(leafletData.resolution);
   const freeAttemptsRemaining = Number(walletSummary?.dailyFreeAttemptsRemaining) || 0;
@@ -599,6 +600,7 @@ const LeafletCreation = () => {
                   data={leafletData}
                   walletSummary={walletSummary}
                   onWalletRefresh={setWalletSummary}
+                  onTopUp={openCreditRequest}
                   onUpdate={updateLeafletData}
                   history={generatedHistory}
                   isFreeAttempt={isFreeAttempt}
@@ -650,7 +652,7 @@ const LeafletCreation = () => {
           />
         )}
 
-        {needsCredit && (
+        {isCreditRequestOpen && (
           <CreditRequestModal
             onClose={closeCreditRequest}
             onSuccess={completeCreditRequest}

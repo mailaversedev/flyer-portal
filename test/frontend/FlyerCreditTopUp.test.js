@@ -1,5 +1,6 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import Leaflet from "../../src/pages/Flyer/FlyerCreation/Leaflet";
 import QRGeneration from "../../src/pages/Flyer/FlyerCreation/QRGeneration";
@@ -23,31 +24,28 @@ jest.mock("../../src/services/ApiService", () => ({
   getDistricts: jest.fn(),
   createFlyer: jest.fn(),
   uploadFilesFromData: jest.fn(),
+  uploadFile: jest.fn(),
+  submitCreditRequest: jest.fn(),
 }));
 jest.mock("../../src/components/Flyer/FlyerPreview", () => () => null);
 jest.mock("../../src/components/Flyer/CouponBuilder", () => () => <div>coupon builder</div>);
-jest.mock("../../src/pages/Wallet/CreditRequestModal", () => ({ onClose, onSuccess }) => (
-  <div role="dialog" aria-label="manual credit request">
-    <button onClick={onClose}>Close credit request</button>
-    <button onClick={onSuccess}>Submit credit request</button>
-  </div>
-));
 
 const cover = new File(["image"], "flyer.png", { type: "image/png" });
 const uploadState = { uploadedFile: cover };
 
-function WalletLocation() {
+function CurrentLocation() {
   const { pathname, search } = useLocation();
-  return <div>{pathname + search}</div>;
+  return <div data-testid="current-location">{pathname + search}</div>;
 }
 
 function renderFlyer(type, Component, state) {
   const pathname = `/flyer/create/${type}`;
   render(
     <MemoryRouter initialEntries={[{ pathname, state }]}>
+      <CurrentLocation />
       <Routes>
         <Route path={pathname} element={<Component />} />
-        <Route path="/wallet" element={<WalletLocation />} />
+        <Route path="/wallet" element={<div>wallet page</div>} />
         <Route path="/flyer" element={<div>flyer list</div>} />
       </Routes>
     </MemoryRouter>,
@@ -60,6 +58,14 @@ function click(name) {
 
 function fill(label, value) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function submitCreditRequest() {
+  const receipt = new File(["receipt"], "receipt.png", { type: "image/png" });
+  fill("Request Amount (HKD)", "250");
+  userEvent.upload(screen.getByLabelText("Upload Receipt"), receipt);
+  click("Submit Request");
+  return receipt;
 }
 
 async function openTargetBudget(type, Component) {
@@ -93,26 +99,47 @@ beforeEach(() => {
   ApiService.getCompanyWallet.mockResolvedValue({ success: true, data: { creditBalanceHkd: 0 } });
   ApiService.getDistricts.mockResolvedValue({ success: true, data: [] });
   ApiService.uploadFilesFromData.mockResolvedValue({ coverPhoto: "https://example.com/uploaded.png" });
+  ApiService.uploadFile.mockResolvedValue({ success: true, url: "https://example.com/receipt.png" });
+  ApiService.submitCreditRequest.mockResolvedValue({ success: true });
   ApiService.createFlyer.mockResolvedValue({ success: true });
 });
 
-test("Top up next to Budget warns before navigating only to Wallet and does not touch pending payments", async () => {
-  const confirm = jest.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+test.each([
+  ["leaflet", Leaflet],
+  ["qr", QRGeneration],
+  ["query", Query],
+])("%s Top up opens the credit request without leaving or changing the draft", async (type, Component) => {
+  const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
   try {
     sessionStorage.setItem("kpayPending:target_budget_direct", "pending-payment");
-    const topUp = await openTargetBudget("leaflet", Leaflet);
-    const budget = screen.getByText("targetBudget.budgetHkd");
-    expect(budget.parentElement).toContainElement(topUp);
+    await openTargetBudget(type, Component);
     expect(ApiService.uploadFilesFromData).toHaveBeenCalledTimes(1);
     expect(ApiService.uploadFilesFromData).toHaveBeenCalledWith({ coverPhoto: cover });
+    const budget = screen.getByRole("slider", { name: "targetBudget.budgetHkd" });
+    fireEvent.change(budget, { target: { value: "700" } });
 
     click("targetBudget.topUp");
-    expect(confirm).toHaveBeenLastCalledWith("targetBudget.flyerTopUpLeaveWarning");
-    expect(topUp).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Request Credit" })).toBeInTheDocument();
+    expect(screen.getByTestId("current-location")).toHaveTextContent(`/flyer/create/${type}`);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(ApiService.uploadFile).not.toHaveBeenCalled();
+    expect(ApiService.submitCreditRequest).not.toHaveBeenCalled();
+    click("walletPage.closeCreditRequest");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(budget).toBeInTheDocument();
+    expect(budget).toHaveValue("700");
 
     click("targetBudget.topUp");
-    expect(await screen.findByText("/wallet")).toBeInTheDocument();
+    const receipt = submitCreditRequest();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(ApiService.uploadFile).toHaveBeenCalledWith(receipt, "receipts");
+    expect(ApiService.submitCreditRequest).toHaveBeenCalledWith({
+      amount: 250, paymentMethod: "bank_transfer", receiptUrl: "https://example.com/receipt.png",
+    });
+    expect(toast.success).toHaveBeenCalledWith("targetBudget.flyerCreditRequestSubmitted");
+    expect(screen.getByTestId("current-location")).toHaveTextContent(`/flyer/create/${type}`);
+    expect(budget).toBeInTheDocument();
+    expect(budget).toHaveValue("700");
     expect(ApiService.createFlyer).not.toHaveBeenCalled();
     expect(ApiService.uploadFilesFromData).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem("kpayPending:target_budget_direct")).toBe("pending-payment");
@@ -125,28 +152,27 @@ test.each([
   ["leaflet", Leaflet],
   ["qr", QRGeneration],
   ["query", Query],
-])("%s keeps the flyer in place and requests manual credit only after a confirmed post failure", async (type, Component) => {
+])("%s still requests manual credit after an insufficient-credit post failure", async (type, Component) => {
   ApiService.createFlyer.mockRejectedValueOnce(creditError()).mockRejectedValueOnce(creditError());
   await openTargetBudget(type, Component);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   if (type !== "query") click("creation.proceedToCoupon");
+  const currentStepContent = type === "query"
+    ? screen.getByRole("button", { name: "targetBudget.topUp" })
+    : screen.getByText("coupon builder");
   expect(ApiService.createFlyer).not.toHaveBeenCalled();
 
   click("flyerContent.publish");
-  expect(await screen.findByRole("dialog", { name: "manual credit request" })).toBeInTheDocument();
+  expect(await screen.findByRole("dialog", { name: "Request Credit" })).toBeInTheDocument();
   expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({ type }));
-  click("Close credit request");
-  if (type === "query") {
-    expect(screen.getByRole("button", { name: "targetBudget.topUp" })).toBeInTheDocument();
-  } else {
-    expect(screen.getByText("coupon builder")).toBeInTheDocument();
-  }
+  click("walletPage.closeCreditRequest");
+  expect(currentStepContent).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
   click("flyerContent.publish");
-  await screen.findByRole("dialog", { name: "manual credit request" });
-  click("Submit credit request");
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await screen.findByRole("dialog", { name: "Request Credit" });
+  submitCreditRequest();
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(toast.success).toHaveBeenCalledWith("targetBudget.flyerCreditRequestSubmitted");
   expect(ApiService.createFlyer).toHaveBeenCalledTimes(2);
 

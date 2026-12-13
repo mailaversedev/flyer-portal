@@ -73,7 +73,8 @@ const QRGeneration = () => {
     useFlyerGenerationWallet(!isEditMode && !isSuperAdminUser && !uploadedFile);
   const [history, setHistory] = useState([]);
   const [isFreeAttempt, setIsFreeAttempt] = useState(false);
-  const { postFlyer, needsCredit, closeCreditRequest, completeCreditRequest } = useFlyerPosting();
+  const { postFlyer, isCreditRequestOpen, openCreditRequest, closeCreditRequest, completeCreditRequest } =
+    useFlyerPosting();
   const navigate = useNavigate();
   const step1Ref = useRef(null);
 
@@ -352,7 +353,13 @@ const QRGeneration = () => {
               ))}
 
               {!isEditMode && currentStep === 2 && (
-                <TargetBudget data={qrData} onUpdate={updateQrData} history={history} isFreeAttempt={isFreeAttempt} />
+                <TargetBudget
+                  data={qrData}
+                  onUpdate={updateQrData}
+                  history={history}
+                  isFreeAttempt={isFreeAttempt}
+                  onTopUp={openCreditRequest}
+                />
               )}
 
               {!isEditMode && currentStep === 3 && (
@@ -400,7 +407,7 @@ const QRGeneration = () => {
         )}
       </div>
 
-      {needsCredit && (
+      {isCreditRequestOpen && (
         <CreditRequestModal onClose={closeCreditRequest} onSuccess={completeCreditRequest} />
       )}
       {!isEditMode && showQRModal && (

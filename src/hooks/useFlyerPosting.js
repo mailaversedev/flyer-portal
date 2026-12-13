@@ -5,23 +5,24 @@ import ApiService from "../services/ApiService";
 
 export default function useFlyerPosting() {
   const { t } = useTranslation();
-  const [needsCredit, setNeedsCredit] = useState(false);
+  const [isCreditRequestOpen, setIsCreditRequestOpen] = useState(false);
+  const openCreditRequest = () => setIsCreditRequestOpen(true);
+  const closeCreditRequest = useCallback(() => setIsCreditRequestOpen(false), []);
 
   const postFlyer = async (payload) => {
     try {
       return await ApiService.createFlyer(payload);
     } catch (error) {
       if (error?.status !== 402 || error?.code !== "INSUFFICIENT_CREDIT") throw error;
-      setNeedsCredit(true);
+      openCreditRequest();
       return null;
     }
   };
 
-  const closeCreditRequest = useCallback(() => setNeedsCredit(false), []);
   const completeCreditRequest = () => {
     closeCreditRequest();
     toast.success(t("targetBudget.flyerCreditRequestSubmitted"));
   };
 
-  return { postFlyer, needsCredit, closeCreditRequest, completeCreditRequest };
+  return { postFlyer, isCreditRequestOpen, openCreditRequest, closeCreditRequest, completeCreditRequest };
 }

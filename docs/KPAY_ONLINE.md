@@ -60,7 +60,7 @@ Redirect the browser to `checkoutUrl`. The URL contains a short-lived KPay signa
 
 If creation is still in progress or its outcome is uncertain, the server responds with HTTP `202` and the existing payment ID, without a checkout URL. Do not submit a new payment merely because this response or the client request timed out. A company can have only one unresolved order per payment purpose, including across tabs and devices. A different attempt receives HTTP `409`, code `KPAY_UNRESOLVED`, and the earlier payment reference.
 
-**Flyer and wallet top-ups:** Wallet is the only customer-facing KPay screen. The flyer **Top up** button warns about losing unsaved edits and opens Wallet; no payment-linked flyer drafts are saved or restored. If a flyer cannot be posted for lack of credit, the user can submit a bank transfer or FPS receipt in the manual credit request form. New customer KPay orders return to Wallet; legacy flyer payment links are forwarded to Wallet. A browser return alone is not confirmation.
+**Flyer and wallet top-ups:** Wallet is the only customer-facing KPay screen. The flyer **Top up** button opens the manual credit request form for bank transfer or FPS receipts without leaving the flyer wizard. The same form opens if a flyer cannot be posted for lack of credit. No payment-linked flyer drafts are saved or restored. New customer KPay orders return to Wallet; legacy flyer payment links are forwarded to Wallet. A browser return alone is not confirmation.
 
 After a manual credit request is approved, the user can return to **Target Budget** and select **Refresh balance** to see the latest HKD credit without leaving or resetting the flyer. Refreshing does not submit the flyer.
 

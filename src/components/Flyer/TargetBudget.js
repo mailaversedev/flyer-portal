@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import { Plus, RefreshCw } from "lucide-react";
 
 import ApiService from "../../services/ApiService";
@@ -19,23 +18,6 @@ import eventUtils from "../../utils/EventCreationUtil";
 import { ALL_DISTRICTS } from "../../utils/DistrictTargeting";
 
 import "./TargetBudget.css";
-
-const FlyerTopUpButton = () => {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const goToWallet = () => {
-    if (window.confirm(t("targetBudget.flyerTopUpLeaveWarning"))) {
-      navigate("/wallet");
-    }
-  };
-
-  return (
-    <button type="button" className="budget-wallet-button budget-wallet-topup" onClick={goToWallet}>
-      <Plus size={15} aria-hidden="true" />
-      {t("targetBudget.topUp")}
-    </button>
-  );
-};
 
 const formatDateTimeLocal = (dateString) => {
   if (!dateString) return "";
@@ -60,6 +42,7 @@ const TargetBudget = ({
   isEvent = false,
   walletSummary,
   onWalletRefresh,
+  onTopUp,
 }) => {
   const { t, i18n } = useTranslation();
   const showNoRewardOption = isSuperAdmin();
@@ -565,7 +548,17 @@ const TargetBudget = ({
             <div className="form-group">
               <div className="budget-heading">
                 <label className="form-label" htmlFor="flyer-budget">{t("targetBudget.budgetHkd")}</label>
-                {!isEvent && !showNoRewardOption && <FlyerTopUpButton />}
+                {!isEvent && !showNoRewardOption && onTopUp && (
+                  <button
+                    type="button"
+                    className="budget-wallet-button budget-wallet-topup"
+                    aria-haspopup="dialog"
+                    onClick={onTopUp}
+                  >
+                    <Plus size={15} aria-hidden="true" />
+                    {t("targetBudget.topUp")}
+                  </button>
+                )}
               </div>
               
               {(Number.isFinite(walletCredit) || canRefreshWallet) && (
