@@ -15,7 +15,10 @@ jest.mock("react-toastify", () => ({ toast: { error: jest.fn(), success: jest.fn
 jest.mock("../../src/components/Flyer/QR/QRCodeModal", () => ({ handleSaveAndProceed }) => (
   <button type="button" onClick={handleSaveAndProceed}>qrGeneration.saveProceed</button>
 ));
-jest.mock("../../src/utils/AuthUtil", () => ({ isSuperAdmin: () => false }));
+jest.mock("../../src/utils/AuthUtil", () => ({
+  ...jest.requireActual("../../src/utils/AuthUtil"),
+  isSuperAdmin: () => false,
+}));
 jest.mock("../../src/utils/FlyerValidationUtil", () => ({
   ...jest.requireActual("../../src/utils/FlyerValidationUtil"),
   validateTargetBudgetStep: () => ({ isValid: true }),

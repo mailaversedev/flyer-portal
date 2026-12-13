@@ -18,7 +18,10 @@ jest.mock("../../src/components/Flyer/QR/flyerQrImage", () => ({
   embedQrLogo: jest.fn(),
   renderFlyerQr: jest.fn(),
 }));
-jest.mock("../../src/utils/AuthUtil", () => ({ isSuperAdmin: jest.fn() }));
+jest.mock("../../src/utils/AuthUtil", () => ({
+  ...jest.requireActual("../../src/utils/AuthUtil"),
+  isSuperAdmin: jest.fn(),
+}));
 jest.mock("../../src/utils/FlyerValidationUtil", () => ({
   validateTargetBudgetStep: () => ({ isValid: true, missingFields: [] }),
 }));
