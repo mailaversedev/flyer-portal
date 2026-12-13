@@ -10,7 +10,7 @@
     "preview": "Flyer image preview",
     "ratioRequired": "Aspect ratio is required",
     "promptRequired": "Context/Prompts is required",
-    "generationCost": "A {{resolution}} generation uses one daily free attempt, or {{count}} $MGT when no free attempts remain."
+    "checkingWallet": "Checking company balance..."
   },
   "eventCreation": {
     "title": "Event to Earn",

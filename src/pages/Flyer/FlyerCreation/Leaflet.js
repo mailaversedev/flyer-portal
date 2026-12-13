@@ -12,6 +12,7 @@ import { validateTargetBudgetStep } from "../../../utils/FlyerValidationUtil";
 import CouponBuilder from "../../../components/Flyer/CouponBuilder";
 import { uploadFlyerCoupons } from "../../../utils/FlyerCouponUpload";
 import ApiService from "../../../services/ApiService";
+import useFlyerGenerationWallet from "../../../hooks/useFlyerGenerationWallet";
 import useFlyerPosting from "../../../hooks/useFlyerPosting";
 import { isSuperAdmin } from "../../../utils/AuthUtil";
 import {
@@ -268,19 +269,17 @@ const LeafletCreation = () => {
   const [isFetching, setIsFetching] = useState(isEditMode);
   const [isFreeAttempt, setIsFreeAttempt] = useState(false);
   const [generatedHistory, setGeneratedHistory] = useState([]);
-  const [walletSummary, setWalletSummary] = useState(null);
   const [merchantOptions, setMerchantOptions] = useState([]);
   const step1Ref = useRef();
   const navigate = useNavigate();
   const [uploadedFile, setUploadedFile] = useState(() => location.state?.uploadedFile || null);
+  const { walletSummary, setWalletSummary, isWalletLoading, updateAfterBilling } =
+    useFlyerGenerationWallet(!isEditMode && !isSuperAdminUser);
   const { postFlyer, needsCredit, closeCreditRequest, completeCreditRequest } = useFlyerPosting();
 
   const tokenCost = getFlyerGenerationTokenCost(leafletData.resolution);
-  const availableTokens = Number(walletSummary?.balance) || 0;
   const freeAttemptsRemaining = Number(walletSummary?.dailyFreeAttemptsRemaining) || 0;
-  const hasFreeAttemptRemaining = isSuperAdminUser || freeAttemptsRemaining > 0;
-  const hasEnoughTokens = isSuperAdminUser || availableTokens >= tokenCost;
-  const canGenerate = hasFreeAttemptRemaining || hasEnoughTokens;
+  const canGenerate = isSuperAdminUser || freeAttemptsRemaining > 0 || Number(walletSummary?.balance) >= tokenCost;
 
   useEffect(() => {
     if (isEditMode) {
@@ -346,31 +345,6 @@ const LeafletCreation = () => {
     loadMerchants();
   }, [isEditMode, isSuperAdminUser]);
 
-  useEffect(() => {
-    if (isEditMode) {
-      return;
-    }
-
-    if (isSuperAdminUser) {
-      setWalletSummary(null);
-      return;
-    }
-
-    const fetchWallet = async () => {
-      try {
-        const response = await ApiService.getCompanyWallet();
-
-        if (response.success && response.data) {
-          setWalletSummary((current) => current || response.data);
-        }
-      } catch (error) {
-        console.error("Failed to load company wallet:", error);
-      }
-    };
-
-    fetchWallet();
-  }, [isEditMode, isSuperAdminUser]);
-
   const handleNext = async () => {
     if (currentStep === 1) {
       if (step1Ref.current && !step1Ref.current.validateRequiredFields()) {
@@ -430,22 +404,7 @@ const LeafletCreation = () => {
             return Array.from(new Set(mergedUrls)).slice(0, 3);
           });
           if (billingResponse?.success && billingResponse?.data) {
-            setWalletSummary((prev) => ({
-              ...(prev || {}),
-              balance:
-                typeof billingResponse.data.newBalance === "number"
-                  ? billingResponse.data.newBalance
-                  : prev?.balance,
-              dailyFreeAttemptsRemaining:
-                typeof billingResponse.data.dailyFreeAttemptsRemaining === "number"
-                  ? billingResponse.data.dailyFreeAttemptsRemaining
-                  : prev?.dailyFreeAttemptsRemaining,
-              dailyFreeAttemptsUsed:
-                typeof billingResponse.data.dailyFreeAttemptsUsed === "number"
-                  ? billingResponse.data.dailyFreeAttemptsUsed
-                  : prev?.dailyFreeAttemptsUsed,
-              updatedAt: new Date().toISOString(),
-            }));
+            updateAfterBilling(billingResponse.data);
           }
           setCurrentStep(2);
           return;
@@ -621,6 +580,7 @@ const LeafletCreation = () => {
                     uploadedFile={uploadedFile}
                     onUploadChange={changeUpload}
                     disabled={Boolean(loading)}
+                    generationEstimate={{ isExempt: isSuperAdminUser, walletSummary, isWalletLoading }}
                     getValidationErrors={(values) => {
                       const errors = getProLeafletValidationErrors(values);
                       if (uploadedFile) {
@@ -631,90 +591,6 @@ const LeafletCreation = () => {
                     }}
                   />
 
-                  {!uploadedFile && <div
-                    style={{
-                      marginTop: "20px",
-                      padding: "18px 20px",
-                      borderRadius: "16px",
-                      border: `1px solid ${canGenerate ? "#334155" : "#7f1d1d"}`,
-                      background: canGenerate
-                        ? "linear-gradient(135deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.96))"
-                        : "linear-gradient(135deg, rgba(69, 10, 10, 0.95), rgba(31, 41, 55, 0.96))",
-                      color: "#e2e8f0",
-                      display: "flex",
-                      flexWrap: "wrap",
-                      gap: "16px",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                      <span
-                        style={{
-                          fontSize: "0.8rem",
-                          fontWeight: 700,
-                          letterSpacing: "0.08em",
-                          textTransform: "uppercase",
-                          color: canGenerate ? "#93c5fd" : "#fca5a5",
-                        }}
-                      >
-                        {t("leafletCreation.tokenIndicatorTitle")}
-                      </span>
-                      <strong style={{ fontSize: "1.05rem" }}>
-                        {hasFreeAttemptRemaining && !isSuperAdminUser
-                          ? t("leafletCreation.freeAttemptMessage", {
-                              count: freeAttemptsRemaining,
-                            })
-                          : t("leafletCreation.tokenIndicatorCost", {
-                              count: tokenCost,
-                              resolution: normalizeLeafletResolution(leafletData.resolution),
-                            })}
-                      </strong>
-                      {isSuperAdminUser ? (
-                        <span style={{ color: "#cbd5e1" }}>
-                          {t("leafletCreation.tokenIndicatorSuperAdmin")}
-                        </span>
-                      ) : (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                          <span style={{ color: "#cbd5e1" }}>
-                            {t("leafletCreation.tokenIndicatorBalance", {
-                              count: availableTokens,
-                            })}
-                          </span>
-                          <span style={{ color: "#cbd5e1" }}>
-                            {t("leafletCreation.freeAttemptBalance", {
-                              count: freeAttemptsRemaining,
-                            })}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        borderRadius: "999px",
-                        padding: "8px 12px",
-                        backgroundColor: canGenerate
-                          ? "rgba(37, 99, 235, 0.18)"
-                          : "rgba(220, 38, 38, 0.2)",
-                        color: canGenerate ? "#dbeafe" : "#fecaca",
-                        fontWeight: 600,
-                      }}
-                    >
-                      {isSuperAdminUser
-                        ? t("leafletCreation.tokenIndicatorExempt")
-                        : hasFreeAttemptRemaining
-                          ? t("leafletCreation.freeAttemptReady", {
-                              count: freeAttemptsRemaining,
-                            })
-                        : hasEnoughTokens
-                          ? t("leafletCreation.tokenIndicatorReady")
-                          : t("leafletCreation.tokenIndicatorLowBalance")}
-                    </div>
-                  </div>}
                 </>
               )}
 

@@ -4,7 +4,7 @@
 
 .budget-layout {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: start;
   gap: 24px;
   max-width: 1400px;
@@ -508,6 +508,7 @@
   }
 
   .flyer-preview {
+    grid-row: 1;
     max-width: 480px;
     width: 100%;
     margin: 0 auto;

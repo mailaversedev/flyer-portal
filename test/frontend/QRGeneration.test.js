@@ -174,11 +174,17 @@ test("does not generate when the wallet has no free attempts or tokens", async (
 });
 
 test("reuses the prepared image when going back", async () => {
+  ApiService.consumeLeafletTokens.mockResolvedValue({
+    success: true,
+    data: { usedFreeAttempt: true, newBalance: 0, dailyFreeAttemptsRemaining: 0 },
+  });
   renderFlow();
+  expect(await screen.findByText("leafletCreation.freeAttemptMessage")).toBeInTheDocument();
   enterWebsite();
   fireEvent.change(screen.getByLabelText("qrGeneration.imagePrompt"), { target: { value: "Sale" } });
   await proceedToBudget();
   fireEvent.click(screen.getByRole("button", { name: "creation.back" }));
+  expect(screen.getByText("leafletCreation.tokenIndicatorLowBalance")).toBeInTheDocument();
   await proceedToBudget();
   expect(ApiService.generateLeaflet).toHaveBeenCalledTimes(1);
   expect(ApiService.consumeLeafletTokens).toHaveBeenCalledTimes(1);

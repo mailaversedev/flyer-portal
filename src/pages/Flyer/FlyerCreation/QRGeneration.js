@@ -13,11 +13,12 @@ import QRCodeModal from "../../../components/Flyer/QR/QRCodeModal";
 import { validateTargetBudgetStep } from "../../../utils/FlyerValidationUtil";
 import CouponBuilder from "../../../components/Flyer/CouponBuilder";
 import { uploadFlyerCoupons } from "../../../utils/FlyerCouponUpload";
+import useFlyerGenerationWallet from "../../../hooks/useFlyerGenerationWallet";
 import useFlyerPosting from "../../../hooks/useFlyerPosting";
 import CreditRequestModal from "../../Wallet/CreditRequestModal";
 import ApiService from "../../../services/ApiService";
 import { isSuperAdmin } from "../../../utils/AuthUtil";
-import { createCreativeDefaults, getCreativeValidationErrors, getFlyerGenerationTokenCost, mergeFlyerContent, withoutCreativeFiles } from "../../../utils/FlyerContentUtil";
+import { createCreativeDefaults, getCreativeValidationErrors, mergeFlyerContent, withoutCreativeFiles } from "../../../utils/FlyerContentUtil";
 import { generateFlyerCover } from "../../../utils/FlyerCoverGeneration";
 import "./QRGeneration.css";
 
@@ -68,6 +69,8 @@ const QRGeneration = () => {
   const [uploadedFile, setUploadedFile] = useState(
     () => (!isEditMode ? location.state?.uploadedFile || null : null),
   );
+  const { walletSummary, isWalletLoading, updateAfterBilling } =
+    useFlyerGenerationWallet(!isEditMode && !isSuperAdminUser && !uploadedFile);
   const [history, setHistory] = useState([]);
   const [isFreeAttempt, setIsFreeAttempt] = useState(false);
   const { postFlyer, needsCredit, closeCreditRequest, completeCreditRequest } = useFlyerPosting();
@@ -175,6 +178,7 @@ const QRGeneration = () => {
           throw new Error(t("qrGeneration.promptRequired"));
         }
         const generated = await generateFlyerCover(qrData, { isSuperAdminUser, t });
+        updateAfterBilling(generated.billingData);
         coverPhoto = generated.coverPhoto;
         const { freeAttempt } = generated;
         setHistory((previous) =>
@@ -339,12 +343,7 @@ const QRGeneration = () => {
                   uploadedFile={uploadedFile}
                   onUploadChange={changeUpload}
                   disabled={Boolean(loading)}
-                  generationHint={isSuperAdminUser
-                    ? t("leafletCreation.tokenIndicatorSuperAdmin")
-                    : t("flyerContent.generationCost", {
-                      resolution: qrData.resolution,
-                      count: getFlyerGenerationTokenCost(qrData.resolution),
-                    })}
+                  generationEstimate={{ isExempt: isSuperAdminUser, walletSummary, isWalletLoading }}
                 >
                   <div className="content-section">
                     <QRWebsiteField value={qrData.website} error={errors.website} onChange={handleInputChange} />

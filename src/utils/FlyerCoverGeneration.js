@@ -25,5 +25,5 @@ export async function generateFlyerCover(data, { isSuperAdminUser, t }) {
 
   const billing = await ApiService.consumeLeafletTokens({ resolution, flyerOutputPath: coverPhoto });
   if (!billing.success || !billing.data) throw new Error(billing.message || t("qrGeneration.billingFailed"));
-  return { coverPhoto, freeAttempt: Boolean(billing.data.usedFreeAttempt) };
+  return { coverPhoto, freeAttempt: Boolean(billing.data.usedFreeAttempt), billingData: billing.data };
 }

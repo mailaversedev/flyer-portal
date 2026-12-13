@@ -40,6 +40,7 @@ test("upload mode retains copy but hides generation-only fields and accepts its 
     editorRef={ref}
     uploadedFile={new File(["image"], "cover.png", { type: "image/png" })}
     onUploadChange={jest.fn()}
+    generationEstimate={{ isExempt: true }}
     getValidationErrors={() => ({})}
   />);
   expect(screen.getByLabelText("leafletPro.copyLine")).toBeInTheDocument();
@@ -52,6 +53,7 @@ test("upload mode retains copy but hides generation-only fields and accepts its 
   expect(screen.queryByRole("button", { name: "flyerPage.leafletSecondary" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "flyerPage.leafletPrimary" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "flyerContent.replaceImage" })).not.toBeInTheDocument();
+  expect(screen.queryByText("leafletCreation.tokenIndicatorTitle")).not.toBeInTheDocument();
   expect(screen.getByAltText("flyerContent.preview")).toHaveAttribute("src", "blob:cover");
   unmount();
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:cover");
@@ -67,7 +69,7 @@ test("tag Enter does not submit an enclosing event-style form", () => {
   expect(submit).not.toHaveBeenCalled();
 });
 
-test("a generated cover appears before the inputs and hides the upload action", () => {
+test("a generated cover follows the inputs in the markup and hides the upload action", () => {
   render(<FlyerContentStep
     data={{ ...createCreativeDefaults(), coverPhoto: "https://example.com/cover.png" }}
     onUpdate={jest.fn()}
@@ -75,7 +77,7 @@ test("a generated cover appears before the inputs and hides the upload action", 
   />);
   const preview = screen.getByRole("complementary");
   expect(preview).toContainElement(screen.getByAltText("flyerContent.preview"));
-  expect(preview.compareDocumentPosition(screen.getByLabelText("leafletPro.copyLine")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByLabelText("leafletPro.copyLine").compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByRole("button", { name: "flyerPage.leafletSecondary" })).not.toBeInTheDocument();
   expect(screen.getByLabelText("leafletPro.prompts")).toBeInTheDocument();
 });

@@ -6,14 +6,18 @@ Status: the shared creation flow now covers Read, Scan, Survey and Event.
 
 1. **Create flyer:** Every chooser card offers FlyerGenie and Direct Upload.
    Both enter the same `FlyerContentStep` wrapper, which uses the unchanged
-   `Step1ContentPro`. Uploaded and generated covers appear beside the editor
-   (above it on mobile), with image-source buttons hidden after selection or
-   generation. Direct uploads bypass generation billing. Survey questions have
-   their own editor and live question preview below the flyer editor. Event details sit below the shared
-   editor; Scan keeps its website field and QR confirmation before Step 2.
-2. **Target & Budget:** Every type uses `TargetBudget`. Survey and Event publish
-   here with no coupon step. Event keeps its organizer, access, reward and
-   publication rules.
+   `Step1ContentPro`. The editor is on the left and the cover preview is on the
+   right (above the editor on mobile). Image-source buttons are hidden after
+   selection or generation. All FlyerGenie flows use the same $MGT estimate
+   banner, showing the company balance and free attempts or the no-charge
+   state for super admins. Direct uploads bypass generation billing and hide
+   the estimate. Below the flyer editor, Survey uses the same layout for
+   questions. Event details sit below the shared editor; Scan keeps its website
+   field and QR confirmation before Step 2.
+2. **Target & Budget:** Every type uses `TargetBudget`, with the form on the left
+   and the cover preview on the right (above the form on mobile). Survey and
+   Event publish here with no coupon step. Event keeps its organizer, access,
+   reward and publication rules.
 3. **Coupon Builder (optional):** Read and Scan can add coupons or publish
    without them from Step 2. Skipping excludes any coupon draft from publication.
 

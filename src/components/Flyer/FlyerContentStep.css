@@ -8,7 +8,7 @@
 
 .flyer-content-with-preview {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: start;
   gap: 24px;
 }
@@ -106,6 +106,10 @@
 
   .flyer-content-with-preview {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flyer-content-preview {
+    grid-row: 1;
   }
 
   .flyer-content-step .form-grid {

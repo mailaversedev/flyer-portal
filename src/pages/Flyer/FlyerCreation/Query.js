@@ -7,10 +7,11 @@ import { FlyerCreationActions, FlyerCreationSteps } from "../../../components/Fl
 import Step2Survey, { isSurveyQuestionValid } from "../../../components/Flyer/Query/Step2Survey";
 import TargetBudget from "../../../components/Flyer/TargetBudget";
 import { validateTargetBudgetStep } from "../../../utils/FlyerValidationUtil";
-import { createCreativeDefaults, getFlyerGenerationTokenCost, mergeFlyerContent, withoutCreativeFiles } from "../../../utils/FlyerContentUtil";
+import { createCreativeDefaults, mergeFlyerContent, withoutCreativeFiles } from "../../../utils/FlyerContentUtil";
 import { generateFlyerCover } from "../../../utils/FlyerCoverGeneration";
 import { getProLeafletValidationErrors } from "../../../utils/LeafletValidationUtil";
 import { isSuperAdmin } from "../../../utils/AuthUtil";
+import useFlyerGenerationWallet from "../../../hooks/useFlyerGenerationWallet";
 import useFlyerPosting from "../../../hooks/useFlyerPosting";
 import CreditRequestModal from "../../Wallet/CreditRequestModal";
 import ApiService from "../../../services/ApiService";
@@ -42,6 +43,8 @@ const QueryCreation = () => {
   const [loading, setLoading] = useState("");
   const [freeAttempt, setFreeAttempt] = useState(false);
   const isSuperAdminUser = isSuperAdmin();
+  const { walletSummary, isWalletLoading, updateAfterBilling } =
+    useFlyerGenerationWallet(!isSuperAdminUser && !uploadedFile);
   const { postFlyer, needsCredit, closeCreditRequest, completeCreditRequest } = useFlyerPosting();
 
   const updateData = (updates) =>
@@ -72,6 +75,7 @@ const QueryCreation = () => {
         if (!coverPhoto || !/^https:\/\//i.test(coverPhoto)) throw new Error(t("flyerContent.imageReadFailed"));
       } else {
         const generated = await generateFlyerCover(data, { isSuperAdminUser, t });
+        updateAfterBilling(generated.billingData);
         coverPhoto = generated.coverPhoto;
         setFreeAttempt(generated.freeAttempt);
       }
@@ -134,12 +138,7 @@ const QueryCreation = () => {
                 }
                 return errors;
               }}
-              generationHint={isSuperAdminUser
-                ? t("leafletCreation.tokenIndicatorSuperAdmin")
-                : t("flyerContent.generationCost", {
-                  resolution: data.resolution,
-                  count: getFlyerGenerationTokenCost(data.resolution),
-                })}
+              generationEstimate={{ isExempt: isSuperAdminUser, walletSummary, isWalletLoading }}
             />
               <section className="flyer-survey-section">
                 <h3 className="section-title">{t("creation.surveyQuestions")}</h3>

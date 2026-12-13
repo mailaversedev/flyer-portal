@@ -130,6 +130,9 @@ async function proceedToTargeting() {
 
 test("uses the original event fields and publishes through event targeting without billing or coupons", async () => {
   renderFlow();
+  expect(screen.getByText("leafletCreation.tokenIndicatorTitle")).toBeInTheDocument();
+  expect(screen.getByText("leafletCreation.tokenIndicatorExempt")).toBeInTheDocument();
+  expect(screen.queryByText("leafletCreation.tokenIndicatorBalance")).not.toBeInTheDocument();
   enterDetails();
   change("eventCreation.imagePrompt", "A neighbourhood gathering");
   expect(screen.queryByRole("button", { name: "qrGeneration.upload" })).not.toBeInTheDocument();

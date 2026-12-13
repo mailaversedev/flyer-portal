@@ -1,0 +1,59 @@
+.flyer-generation-estimate {
+  margin-top: 20px;
+  padding: 18px 20px;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.96));
+  color: #e2e8f0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.flyer-generation-estimate.is-low-balance {
+  border-color: #7f1d1d;
+  background: linear-gradient(135deg, rgba(69, 10, 10, 0.95), rgba(31, 41, 55, 0.96));
+}
+
+.flyer-estimate-details,
+.flyer-estimate-wallet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.flyer-estimate-details strong {
+  font-size: 1.05rem;
+}
+
+.flyer-estimate-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #93c5fd;
+}
+
+.flyer-estimate-wallet {
+  gap: 4px;
+  color: #cbd5e1;
+}
+
+.flyer-estimate-status {
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.18);
+  color: #dbeafe;
+  font-weight: 600;
+}
+
+.is-low-balance .flyer-estimate-title,
+.is-low-balance .flyer-estimate-status {
+  color: #fca5a5;
+}
+
+.is-low-balance .flyer-estimate-status {
+  background: rgba(220, 38, 38, 0.2);
+}

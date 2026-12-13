@@ -61,6 +61,7 @@ function renderFlow(entry = "/flyer/create/leaflet") {
 
 test("Read still uses shared Pro defaults and proceeds through targeting and coupons", async () => {
   renderFlow();
+  expect(screen.getByText("leafletCreation.tokenIndicatorTitle")).toBeInTheDocument();
   await waitFor(() => expect(ApiService.getAdminCompanies).toHaveBeenCalled());
   expect(screen.getByLabelText("leafletPro.aspectRatio")).toHaveValue("4:5");
   expect(screen.getByLabelText("leafletPro.resolution")).toHaveValue("2K");

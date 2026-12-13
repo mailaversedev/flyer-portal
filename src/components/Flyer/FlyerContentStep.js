@@ -2,11 +2,12 @@ import React, { forwardRef, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import Step1ContentPro from "./Leaflet/Step1ContentPro";
+import FlyerGenerationEstimate from "./FlyerGenerationEstimate";
 import "./FlyerContentStep.css";
 
 const FlyerContentStep = forwardRef(({
   data, children, uploadedFile, onUploadChange, disabled = false,
-  generationHint, ...editorProps
+  generationEstimate, ...editorProps
 }, ref) => {
   const { t } = useTranslation();
   const inputRef = useRef(null);
@@ -33,35 +34,39 @@ const FlyerContentStep = forwardRef(({
   };
 
   return (
-    <div className={`flyer-content-step${hasImage ? " flyer-content-with-preview" : ""}`}>
-      {hasImage && (
-        <aside className="flyer-content-preview" aria-label={t("flyerContent.preview")}>
-          {previewSource && <img className="flyer-cover-image" src={previewSource} alt={t("flyerContent.preview")} />}
-          {uploadedFile && <p className="flyer-content-hint">{uploadedFile.name}</p>}
-        </aside>
-      )}
-      <div className="flyer-content-form">
-        {onUploadChange && !hasImage && (
-          <div className="flyer-content-actions">
-            <input
-              ref={inputRef} type="file" accept="image/*" hidden onChange={selectFile}
-              aria-label={t("flyerPage.leafletSecondary")}
-            />
-            <button type="button" className="nav-button back-button" disabled={disabled} onClick={() => inputRef.current.click()}>
-              {t("flyerPage.leafletSecondary")}
-            </button>
-          </div>
+    <>
+      <div className={`flyer-content-step${hasImage ? " flyer-content-with-preview" : ""}`}>
+        <div className="flyer-content-form">
+          {onUploadChange && !hasImage && (
+            <div className="flyer-content-actions">
+              <input
+                ref={inputRef} type="file" accept="image/*" hidden onChange={selectFile}
+                aria-label={t("flyerPage.leafletSecondary")}
+              />
+              <button type="button" className="nav-button back-button" disabled={disabled} onClick={() => inputRef.current.click()}>
+                {t("flyerPage.leafletSecondary")}
+              </button>
+            </div>
+          )}
+          <Step1ContentPro
+            {...editorProps}
+            ref={ref}
+            data={data}
+            showGenerationControls={!uploadedFile}
+          />
+          {children}
+        </div>
+        {hasImage && (
+          <aside className="flyer-content-preview" aria-label={t("flyerContent.preview")}>
+            {previewSource && <img className="flyer-cover-image" src={previewSource} alt={t("flyerContent.preview")} />}
+            {uploadedFile && <p className="flyer-content-hint">{uploadedFile.name}</p>}
+          </aside>
         )}
-        <Step1ContentPro
-          {...editorProps}
-          ref={ref}
-          data={data}
-          showGenerationControls={!uploadedFile}
-        />
-        {generationHint && !uploadedFile && <p className="flyer-content-hint">{generationHint}</p>}
-        {children}
       </div>
-    </div>
+      {generationEstimate && !uploadedFile && (
+        <FlyerGenerationEstimate {...generationEstimate} resolution={data.resolution} />
+      )}
+    </>
   );
 });
 

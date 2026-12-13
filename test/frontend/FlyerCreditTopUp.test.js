@@ -26,8 +26,6 @@ jest.mock("../../src/services/ApiService", () => ({
 }));
 jest.mock("../../src/components/Flyer/FlyerPreview", () => () => null);
 jest.mock("../../src/components/Flyer/CouponBuilder", () => () => <div>coupon builder</div>);
-jest.mock("../../src/components/Flyer/Query/Step1Background", () => () => null);
-jest.mock("../../src/components/Flyer/Query/Step2Survey", () => () => null);
 jest.mock("../../src/pages/Wallet/CreditRequestModal", () => ({ onClose, onSuccess }) => (
   <div role="dialog" aria-label="manual credit request">
     <button onClick={onClose}>Close credit request</button>
@@ -36,8 +34,7 @@ jest.mock("../../src/pages/Wallet/CreditRequestModal", () => ({ onClose, onSucce
 ));
 
 const cover = new File(["image"], "flyer.png", { type: "image/png" });
-const leafletState = { uploadedImage: "blob:leaflet", isDirectUpload: true };
-const qrState = { uploadedFile: cover, isDirectUpload: true };
+const uploadState = { uploadedFile: cover };
 
 function WalletLocation() {
   const { pathname, search } = useLocation();
@@ -61,6 +58,32 @@ function click(name) {
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
+function fill(label, value) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+async function openTargetBudget(type, Component) {
+  renderFlyer(type, Component, uploadState);
+  if (type === "qr") {
+    fill("qrGeneration.header", "Flyer title");
+    fill("qrGeneration.adContent", "Flyer description");
+    fireEvent.change(screen.getByPlaceholderText("qrGeneration.websitePlaceholder"), {
+      target: { value: "https://example.com" },
+    });
+    click("qrGeneration.proceedToQr");
+    fireEvent.click(await screen.findByRole("button", { name: "qrGeneration.saveProceed" }));
+  } else {
+    fill("leafletPro.copyLine", "Flyer title");
+    fill("leafletPro.adContent", "Flyer description");
+    if (type === "query") {
+      fill("queryStep2.questionType", "text-input");
+      fill("queryStep2.questionLabel", "What would you change?");
+    }
+    click("creation.next");
+  }
+  return screen.findByRole("button", { name: "targetBudget.topUp" });
+}
+
 const creditError = (status = 402, code = "INSUFFICIENT_CREDIT") =>
   Object.assign(new Error("Insufficient HKD credit"), { status, code });
 
@@ -77,10 +100,11 @@ test("Top up next to Budget warns before navigating only to Wallet and does not 
   const confirm = jest.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
   try {
     sessionStorage.setItem("kpayPending:target_budget_direct", "pending-payment");
-    renderFlyer("leaflet", Leaflet, leafletState);
-    const budget = await screen.findByText("targetBudget.budgetHkd");
-    const topUp = screen.getByRole("button", { name: "targetBudget.topUp" });
+    const topUp = await openTargetBudget("leaflet", Leaflet);
+    const budget = screen.getByText("targetBudget.budgetHkd");
     expect(budget.parentElement).toContainElement(topUp);
+    expect(ApiService.uploadFilesFromData).toHaveBeenCalledTimes(1);
+    expect(ApiService.uploadFilesFromData).toHaveBeenCalledWith({ coverPhoto: cover });
 
     click("targetBudget.topUp");
     expect(confirm).toHaveBeenLastCalledWith("targetBudget.flyerTopUpLeaveWarning");
@@ -90,7 +114,7 @@ test("Top up next to Budget warns before navigating only to Wallet and does not 
     click("targetBudget.topUp");
     expect(await screen.findByText("/wallet")).toBeInTheDocument();
     expect(ApiService.createFlyer).not.toHaveBeenCalled();
-    expect(ApiService.uploadFilesFromData).not.toHaveBeenCalled();
+    expect(ApiService.uploadFilesFromData).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem("kpayPending:target_budget_direct")).toBe("pending-payment");
   } finally {
     confirm.mockRestore();
@@ -98,43 +122,35 @@ test("Top up next to Budget warns before navigating only to Wallet and does not 
 });
 
 test.each([
-  ["leaflet", Leaflet, leafletState],
-  ["qr", QRGeneration, qrState],
-  ["query", Query, undefined],
-])("%s keeps the flyer in place and requests manual credit only after a confirmed post failure", async (type, Component, state) => {
+  ["leaflet", Leaflet],
+  ["qr", QRGeneration],
+  ["query", Query],
+])("%s keeps the flyer in place and requests manual credit only after a confirmed post failure", async (type, Component) => {
   ApiService.createFlyer.mockRejectedValueOnce(creditError()).mockRejectedValueOnce(creditError());
-  renderFlyer(type, Component, state);
-  if (type === "qr") {
-    fireEvent.change(screen.getByPlaceholderText("qrGeneration.websitePlaceholder"), {
-      target: { value: "https://example.com" },
-    });
-    click("qrGeneration.proceedToQr");
-    fireEvent.click(await screen.findByRole("button", { name: "qrGeneration.saveProceed" }));
-  } else if (type === "query") {
-    click("queryCreation.nextSurvey");
-    click("queryCreation.nextTarget");
-  }
-  await screen.findByRole("button", { name: "targetBudget.topUp" });
+  await openTargetBudget(type, Component);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  click("creation.proceedToCoupon");
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  if (type !== "query") click("creation.proceedToCoupon");
   expect(ApiService.createFlyer).not.toHaveBeenCalled();
 
-  click("creation.create");
+  click("flyerContent.publish");
   expect(await screen.findByRole("dialog", { name: "manual credit request" })).toBeInTheDocument();
   expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({ type }));
   click("Close credit request");
-  expect(screen.getByText("coupon builder")).toBeInTheDocument();
+  if (type === "query") {
+    expect(screen.getByRole("button", { name: "targetBudget.topUp" })).toBeInTheDocument();
+  } else {
+    expect(screen.getByText("coupon builder")).toBeInTheDocument();
+  }
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-  click("creation.create");
+  click("flyerContent.publish");
   await screen.findByRole("dialog", { name: "manual credit request" });
   click("Submit credit request");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(toast.success).toHaveBeenCalledWith("targetBudget.flyerCreditRequestSubmitted");
   expect(ApiService.createFlyer).toHaveBeenCalledTimes(2);
 
-  click("creation.back");
+  if (type !== "query") click("creation.back");
   await screen.findByText("HK$0.00");
   const budget = screen.getByRole("slider");
   fireEvent.change(budget, { target: { value: "700" } });
@@ -152,7 +168,7 @@ test.each([
 test("a failed balance refresh keeps the last balance and can be retried", async () => {
   const logError = jest.spyOn(console, "error").mockImplementation(() => {});
   try {
-    renderFlyer("leaflet", Leaflet, leafletState);
+    await openTargetBudget("leaflet", Leaflet);
     await screen.findByText("HK$0.00");
     ApiService.getCompanyWallet.mockRejectedValueOnce(new Error("Wallet unavailable"));
     click("targetBudget.refreshBalance");
@@ -175,8 +191,8 @@ test.each([
   const logError = jest.spyOn(console, "error").mockImplementation(() => {});
   try {
     ApiService.createFlyer.mockRejectedValueOnce(error);
-    renderFlyer("leaflet", Leaflet, leafletState);
-    fireEvent.click(await screen.findByRole("button", { name: "creation.noCoupon" }));
+    await openTargetBudget("leaflet", Leaflet);
+    click("creation.noCoupon");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(error.message));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   } finally {

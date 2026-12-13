@@ -62,6 +62,8 @@ function enterQuestion() {
 
 test("Survey validates questions before spending tokens, then publishes from Target & Budget with no coupon payload", async () => {
   renderFlow();
+  expect(await screen.findByText("leafletCreation.tokenIndicatorBalance")).toBeInTheDocument();
+  expect(screen.getByText("leafletCreation.tokenIndicatorReady")).toBeInTheDocument();
   expect(screen.getByLabelText("leafletPro.resolution")).toHaveValue("2K");
   expect(screen.getByText("creation.surveyQuestions")).toBeInTheDocument();
   expect(screen.queryByText("flyerContent.optionalCoupon")).not.toBeInTheDocument();

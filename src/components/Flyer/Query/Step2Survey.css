@@ -4,8 +4,8 @@
 
 .step2-survey .questions-layout {
   display: grid;
-  grid-template-areas: "preview editor";
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-areas: "editor preview";
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: start;
   gap: 24px;
 }

@@ -169,7 +169,7 @@ const EventCreation = () => {
           }}
           uploadedFile={uploadedFile}
           onUploadChange={changeUpload}
-          generationHint={t("leafletCreation.tokenIndicatorSuperAdmin")}
+          generationEstimate={{ isExempt: true }}
         >
         <div className="content-section">
         <h3 className="section-title">{t("eventCreation.detailsStep")}</h3>
