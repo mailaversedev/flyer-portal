@@ -2,6 +2,7 @@ import React, { useRef } from "react";
 import { Upload } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import "./FlyerDistributionCard.css";
 
 const FlyerDistributionCard = ({
@@ -19,37 +20,19 @@ const FlyerDistributionCard = ({
   const handleFileSelect = (event) => {
     const file = event.target.files[0];
     event.target.value = "";
-    if (file && file.type.startsWith("image/")) {
-      if (icon === "event" || icon === "qr") {
-        navigate(primaryRoute, { state: { uploadedFile: file, isDirectUpload: true } });
-        return;
-      }
-      // Create a file URL for the selected image
-      const imageUrl = URL.createObjectURL(file);
-
-      // Navigate to budget page with the selected image
-      navigate("/flyer/create/leaflet", {
-        state: {
-          uploadedImage: imageUrl,
-          fileName: file.name,
-          fileSize: file.size,
-          isDirectUpload: true,
-        },
-      });
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error(t("flyerContent.invalidImage"));
+      return;
     }
+    navigate(primaryRoute, { state: { uploadedFile: file } });
   };
 
   const handleButtonClick = (buttonType) => {
     if (buttonType === "primary" && primaryRoute) {
       navigate(primaryRoute);
-    } else if (buttonType === "secondary") {
-      // For flyer types that support direct upload, trigger the file selector.
-      if ((icon === "leaflet" || icon === "event" || icon === "qr") && fileInputRef.current) {
-        fileInputRef.current.click();
-      } else {
-        // Handle other secondary button actions
-        console.log("Secondary button clicked");
-      }
+    } else if (buttonType === "secondary" && primaryRoute) {
+      fileInputRef.current?.click();
     }
   };
 

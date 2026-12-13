@@ -40,8 +40,43 @@
   font-size: 14px;
 }
 
+.flyer-upload-preview {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  margin-bottom: 24px;
+  border-radius: 12px;
+}
+
+.flyer-wizard-header .step-label {
+  text-align: center;
+  white-space: normal;
+}
+
+.flyer-wizard-header .step-indicator {
+  padding-inline: 0;
+}
+
+.flyer-wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.flyer-skip-coupon {
+  color: #e2e8f0;
+  background: transparent;
+  border: 1px solid #3b82f6;
+}
+
 @media (max-width: 768px) {
   .flyer-content-step .form-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flyer-wizard-actions {
+    width: 100%;
   }
 }

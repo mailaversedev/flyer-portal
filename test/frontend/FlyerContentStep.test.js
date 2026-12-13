@@ -36,7 +36,7 @@ test("upload mode retains copy but hides generation-only fields and accepts its 
   URL.createObjectURL = jest.fn(() => "blob:cover");
   URL.revokeObjectURL = jest.fn();
   const ref = createRef();
-  render(<Editor
+  const { unmount } = render(<Editor
     editorRef={ref}
     uploadedFile={new File(["image"], "cover.png", { type: "image/png" })}
     getValidationErrors={() => ({})}
@@ -48,7 +48,9 @@ test("upload mode retains copy but hides generation-only fields and accepts its 
   expect(screen.getByText("cover.png")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "qrGeneration.upload" })).not.toBeInTheDocument();
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
-  expect(URL.createObjectURL).not.toHaveBeenCalled();
+  expect(screen.getByAltText("flyerContent.preview")).toHaveAttribute("src", "blob:cover");
+  unmount();
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:cover");
 });
 
 test("tag Enter does not submit an enclosing event-style form", () => {

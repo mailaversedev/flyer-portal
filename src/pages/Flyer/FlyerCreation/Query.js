@@ -1,276 +1,174 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import Step1Background from "../../../components/Flyer/Query/Step1Background";
-import Step2Survey from "../../../components/Flyer/Query/Step2Survey";
+import FlyerContentStep from "../../../components/Flyer/FlyerContentStep";
+import { FlyerCreationActions, FlyerCreationSteps } from "../../../components/Flyer/FlyerCreationNavigation";
+import Step2Survey, { isSurveyQuestionValid } from "../../../components/Flyer/Query/Step2Survey";
 import TargetBudget from "../../../components/Flyer/TargetBudget";
 import { validateTargetBudgetStep } from "../../../utils/FlyerValidationUtil";
-import CouponBuilder from "../../../components/Flyer/CouponBuilder";
-import { ChevronLeft } from "lucide-react";
-import { useNavigate } from "react-router";
+import { createCreativeDefaults, getFlyerGenerationTokenCost, mergeFlyerContent, withoutCreativeFiles } from "../../../utils/FlyerContentUtil";
+import { generateFlyerCover } from "../../../utils/FlyerCoverGeneration";
+import { getProLeafletValidationErrors } from "../../../utils/LeafletValidationUtil";
+import { isSuperAdmin } from "../../../utils/AuthUtil";
 import useFlyerPosting from "../../../hooks/useFlyerPosting";
 import CreditRequestModal from "../../Wallet/CreditRequestModal";
 import ApiService from "../../../services/ApiService";
-import "./Query.css";
+import "./Leaflet.css";
+
+const initialData = {
+  ...createCreativeDefaults("4:5", "2K"),
+  coverPhoto: null,
+  adCategory: "",
+  header: "",
+  adContent: "",
+  questions: [{ id: 1, type: "", question: "", answers: [""] }],
+};
+
+const adCategories = [
+  "Electronics", "Fashion", "Home & Garden", "Sports & Outdoors", "Books & Media",
+  "Automotive", "Health & Beauty", "Food & Beverage", "Travel & Tourism",
+  "Services", "Real Estate", "Education", "Technology", "Entertainment",
+];
 
 const QueryCreation = () => {
   const { t } = useTranslation();
-  const [currentStep, setCurrentStep] = useState(1);
-  const [queryData, setQueryData] = useState({
-    // Step 1 - Background data
-    coverPhoto: null,
-    adCategory: "",
-    header: "",
-    adContent: "",
-    tags: [],
-    // Step 2 - Questions data
-    questions: [
-      {
-        id: 1,
-        type: "select-without-icon",
-        question: "",
-        answers: [""],
-      },
-    ],
-    // Step 4 - Coupon data
-    couponType: "",
-    couponFile: null,
-    termsConditions: "",
-    expiredDate: "",
-  });
-  const [loading, setLoading] = useState("");
+  const location = useLocation();
   const navigate = useNavigate();
+  const step1Ref = useRef(null);
+  const [step, setStep] = useState(1);
+  const [data, setData] = useState(initialData);
+  const [uploadedFile, setUploadedFile] = useState(() => location.state?.uploadedFile || null);
+  const [loading, setLoading] = useState("");
+  const [freeAttempt, setFreeAttempt] = useState(false);
+  const isSuperAdminUser = isSuperAdmin();
   const { postFlyer, needsCredit, closeCreditRequest, completeCreditRequest } = useFlyerPosting();
 
-  const ensureTargetBudgetValid = () => {
-    const validation = validateTargetBudgetStep({
-      data: queryData,
-      t,
-    });
+  const updateData = (updates) =>
+    setData((previous) => mergeFlyerContent(previous, updates, Boolean(uploadedFile)));
 
-    if (!validation.isValid) {
-      toast.error(
-        `${t("targetBudget.completeRequiredFields")} ${validation.missingFields.join(", ")}`,
-      );
-      return false;
-    }
-
-    return true;
+  const changeUpload = (file) => {
+    setUploadedFile(file);
+    updateData({ coverPhoto: null });
+    setFreeAttempt(false);
   };
 
-  const handleNext = () => {
-    if (currentStep === 3 && !ensureTargetBudgetValid()) {
+  const prepareImage = async () => {
+    if (loading || !step1Ref.current?.validateRequiredFields()) return;
+    if (!data.questions.length || !data.questions.every(isSurveyQuestionValid)) {
+      toast.error(t("flyerContent.invalidSurveyQuestions"));
+      return;
+    }
+    if (data.coverPhoto) {
+      setStep(2);
       return;
     }
 
-    if (currentStep < 4) {
-      setCurrentStep(currentStep + 1);
-    }
-  };
-
-  const handleBack = () => {
-    if (currentStep > 1) {
-      setCurrentStep(currentStep - 1);
-    } else {
-      navigate("/flyer");
-    }
-  };
-
-  const handleComplete = async () => {
+    setLoading(t(uploadedFile ? "qrGeneration.preparingImage" : "leafletCreation.generatingWait"));
     try {
-      if (currentStep === 3 && !ensureTargetBudgetValid()) {
-        return;
-      }
-
-      console.log("Creating query flyer...", queryData);
-      setLoading(t("queryCreation.creatingWait"));
-
-      const uploadedFileUrls = await ApiService.uploadFilesFromData({
-        coverPhoto: queryData.coverPhoto,
-        couponFile: queryData.coupon?.couponFile,
-        qrCodeImage: queryData.coupon?.qrCodeImage,
-        barcodeImage: queryData.coupon?.barcodeImage,
-      });
-
-      const finalQueryData = {
-        ...queryData,
-        scheduledAt:
-          queryData.scheduledAt || queryData.targetBudget?.scheduledAt || null,
-        coverPhoto: uploadedFileUrls.coverPhoto || queryData.coverPhoto,
-        coupon: queryData.coupon
-          ? {
-              ...queryData.coupon,
-              couponFile:
-                uploadedFileUrls.couponFile || queryData.coupon.couponFile,
-              qrCodeImage:
-                uploadedFileUrls.qrCodeImage || queryData.coupon.qrCodeImage,
-              barcodeImage:
-                uploadedFileUrls.barcodeImage || queryData.coupon.barcodeImage,
-            }
-          : queryData.coupon,
-      };
-
-      // Create the final flyer using the API
-      const response = await postFlyer({
-        type: "query",
-        data: finalQueryData,
-        targetBudget: finalQueryData.targetBudget || {},
-      });
-
-      if (!response) return;
-      if (response.success) {
-        console.log("Query flyer created successfully:", response);
-        // Navigate to a success page or back to flyer list
-        navigate("/flyer", {
-          state: {
-            success: true,
-            message: t("queryCreation.createdSuccess"),
-          },
-        });
+      let coverPhoto;
+      if (uploadedFile) {
+        ({ coverPhoto } = await ApiService.uploadFilesFromData({ coverPhoto: uploadedFile }));
+        if (!coverPhoto || !/^https:\/\//i.test(coverPhoto)) throw new Error(t("flyerContent.imageReadFailed"));
       } else {
-        console.error("Failed to create flyer:", response.message);
-        toast.error(t("queryCreation.createFailed"));
+        const generated = await generateFlyerCover(data, { isSuperAdminUser, t });
+        coverPhoto = generated.coverPhoto;
+        setFreeAttempt(generated.freeAttempt);
       }
+      updateData({ coverPhoto });
+      setStep(2);
     } catch (error) {
-      console.error("Error creating flyer:", error);
-      toast.error(t("queryCreation.createError"));
+      toast.error(error.message || t("qrGeneration.imageFailed"));
     } finally {
       setLoading("");
     }
   };
 
-  const updateQueryData = (data) => {
-    setQueryData((prev) => ({
-      ...prev,
-      ...data,
-    }));
+  const publish = async () => {
+    if (loading) return;
+    const validation = validateTargetBudgetStep({ data, t });
+    if (!validation.isValid) {
+      toast.error(`${t("targetBudget.completeRequiredFields")} ${validation.missingFields.join(", ")}`);
+      return;
+    }
+
+    setLoading(t("queryCreation.creatingWait"));
+    try {
+      const response = await postFlyer({
+        type: "query",
+        data: {
+          ...withoutCreativeFiles(data),
+          scheduledAt: data.scheduledAt || data.targetBudget?.scheduledAt || null,
+        },
+        targetBudget: data.targetBudget || {},
+      });
+      if (!response) return;
+      if (!response.success) throw new Error(response.message || t("queryCreation.createFailed"));
+      navigate("/flyer", { state: { success: true, message: t("queryCreation.createdSuccess") } });
+    } catch (error) {
+      toast.error(error.message || t("queryCreation.createError"));
+    } finally {
+      setLoading("");
+    }
   };
 
   return (
-    <div className="query-creation">
-      <div className="query-container">
-        <div className="step-header">
-          <div className="step-indicators">
-            <div
-              className={`step-indicator ${currentStep >= 1 ? "active" : ""}`}
-            >
-              <span className="step-number">1</span>
-              <span className="step-label">{t("creation.background")}</span>
-            </div>
-            <div
-              className={`step-connector ${currentStep >= 2 ? "active" : ""}`}
-            ></div>
-            <div
-              className={`step-indicator ${currentStep >= 2 ? "active" : ""}`}
-            >
-              <span className="step-number">2</span>
-              <span className="step-label">{t("creation.surveyQuestions")}</span>
-            </div>
-            <div
-              className={`step-connector ${currentStep >= 3 ? "active" : ""}`}
-            ></div>
-            <div
-              className={`step-indicator ${currentStep >= 3 ? "active" : ""}`}
-            >
-              <span className="step-number">3</span>
-              <span className="step-label">{t("creation.targetBudget")}</span>
-            </div>
-            <div
-              className={`step-connector ${currentStep >= 4 ? "active" : ""}`}
-            ></div>
-            <div
-              className={`step-indicator ${currentStep >= 4 ? "active" : ""}`}
-            >
-              <span className="step-number">4</span>
-              <span className="step-label">{t("creation.createCoupon")}</span>
-            </div>
-          </div>
-        </div>
-
+    <div className="flyer-creation">
+      <div className="creation-container">
+        <FlyerCreationSteps step={step} />
         <div className="step-content">
-          {currentStep === 1 && (
-            <Step1Background data={queryData} onUpdate={updateQueryData} />
-          )}
-          {currentStep === 2 && (
-            <Step2Survey data={queryData} onUpdate={updateQueryData} />
-          )}
-          {currentStep === 3 && (
-            <TargetBudget data={queryData} onUpdate={updateQueryData} />
-          )}
-          {currentStep === 4 && (
-            <CouponBuilder data={queryData} onUpdate={updateQueryData} />
-          )}
+          {step === 1 ? (
+            <FlyerContentStep
+              ref={step1Ref}
+              data={data}
+              onUpdate={updateData}
+              uploadedFile={uploadedFile}
+              onUploadChange={changeUpload}
+              disabled={Boolean(loading)}
+              getValidationErrors={(values) => {
+                const errors = getProLeafletValidationErrors(values);
+                if (uploadedFile) {
+                  delete errors.aspectRatio;
+                  delete errors.flyerPrompts;
+                }
+                return errors;
+              }}
+              generationHint={isSuperAdminUser
+                ? t("leafletCreation.tokenIndicatorSuperAdmin")
+                : t("flyerContent.generationCost", {
+                  resolution: data.resolution,
+                  count: getFlyerGenerationTokenCost(data.resolution),
+                })}
+            >
+              <section className="content-section">
+                <h3 className="section-title">{t("creation.surveyQuestions")}</h3>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="survey-ad-category">{t("queryStep1.adCategory")}</label>
+                  <select id="survey-ad-category" className="form-select" value={data.adCategory} onChange={(event) => updateData({ adCategory: event.target.value })}>
+                    <option value="">{t("queryStep1.selectCategory")}</option>
+                    {adCategories.map((category) => <option key={category}>{category}</option>)}
+                  </select>
+                </div>
+                <Step2Survey data={data} onUpdate={updateData} />
+              </section>
+            </FlyerContentStep>
+          ) : <TargetBudget data={data} onUpdate={updateData} isFreeAttempt={freeAttempt} />}
         </div>
-
         {loading && (
           <div className="loading-indicator-overlay">
-            <div className="loading-indicator-content">
+            <div className="loading-indicator-content" role="status">
               <div className="spinner" />
               <span className="loading-indicator-text">{loading}</span>
             </div>
           </div>
         )}
-
-        <div className="step-navigation">
-          <button
-            className="nav-button back-button"
-            onClick={handleBack}
-            disabled={loading}
-          >
-            <ChevronLeft size={16} />
-            {t("creation.back")}
-          </button>
-
-          {currentStep < 3 && (
-            <button
-              className="nav-button next-button"
-              onClick={handleNext}
-              disabled={loading}
-            >
-              {currentStep === 1
-                ? t("queryCreation.nextSurvey")
-                : t("queryCreation.nextTarget")}
-            </button>
-          )}
-
-          {currentStep === 3 && (
-            <div style={{ display: "flex", gap: "10px" }}>
-              <button
-                className="nav-button"
-                onClick={handleComplete}
-                disabled={loading}
-                style={{
-                  backgroundColor: "transparent",
-                  border: "1px solid #3b82f6",
-                  color: "#3b82f6",
-                }}
-              >
-                {t("creation.noCoupon")}
-              </button>
-              <button
-                className="nav-button next-button"
-                onClick={handleNext}
-                disabled={loading}
-              >
-                {t("creation.proceedToCoupon")}
-              </button>
-            </div>
-          )}
-
-          {currentStep === 4 && (
-            <button
-              className="nav-button complete-button"
-              onClick={handleComplete}
-              disabled={loading}
-            >
-              {t("creation.create")}
-            </button>
-          )}
-        </div>
+        <FlyerCreationActions
+          step={step} busy={Boolean(loading)}
+          onBack={() => step === 2 ? setStep(1) : navigate("/flyer")}
+          onNext={prepareImage} onPublish={publish}
+        />
       </div>
-      {needsCredit && (
-        <CreditRequestModal onClose={closeCreditRequest} onSuccess={completeCreditRequest} />
-      )}
+      {needsCredit && <CreditRequestModal onClose={closeCreditRequest} onSuccess={completeCreditRequest} />}
     </div>
   );
 };

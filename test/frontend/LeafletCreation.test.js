@@ -20,13 +20,17 @@ jest.mock("../../src/services/ApiService", () => ({
 jest.mock("../../src/components/Flyer/TargetBudget", () => (props) => (
   <div>
     <span>budget: {props.data.coverPhoto}</span>
-    <span>direct upload: {String(Boolean(props.isDirectUpload))}</span>
     <button type="button" onClick={() => props.onUpdate({
       targetBudget: { ...props.data.targetBudget, noReward: true },
     })}>no reward</button>
   </div>
 ));
-jest.mock("../../src/components/Flyer/CouponBuilder", () => () => <div>coupon builder</div>);
+jest.mock("../../src/components/Flyer/CouponBuilder", () => ({ onUpdate }) => (
+  <div>
+    coupon builder
+    <button onClick={() => onUpdate({ coupons: [{ couponType: "percentage", discountValue: "20" }] })}>draft coupon</button>
+  </div>
+));
 jest.mock("../../src/pages/Wallet/CreditRequestModal", () => () => <div>credit request</div>);
 
 beforeEach(() => {
@@ -71,28 +75,41 @@ test("Read still uses shared Pro defaults and proceeds through targeting and cou
   fireEvent.click(screen.getByRole("button", { name: "no reward" }));
   fireEvent.click(screen.getByRole("button", { name: "creation.proceedToCoupon" }));
   expect(screen.getByText("coupon builder")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "creation.create" }));
+  fireEvent.click(screen.getByRole("button", { name: "draft coupon" }));
+  fireEvent.click(screen.getByRole("button", { name: "flyerContent.publish" }));
   await screen.findByText("flyer list");
-  expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({ type: "leaflet" }));
+  expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({
+    type: "leaflet",
+    data: expect.objectContaining({ coupons: [{ couponType: "percentage", discountValue: "20" }] }),
+  }));
 });
 
-test("Read direct uploads skip generation and post with the uploaded cover", async () => {
+test("Read direct upload starts at content and Publish without coupon discards the coupon draft", async () => {
+  const file = new File(["image"], "read.png", { type: "image/png" });
   ApiService.uploadFilesFromData.mockResolvedValueOnce({ coverPhoto: "https://example.com/uploaded-read.png" });
   renderFlow({
     pathname: "/flyer/create/leaflet",
-    state: { isDirectUpload: true, uploadedImage: "blob:uploaded-read" },
+    state: { uploadedFile: file },
   });
-  await screen.findByText("budget: blob:uploaded-read");
-  expect(screen.getByText("direct upload: true")).toBeInTheDocument();
+  expect(screen.getByText("read.png")).toBeInTheDocument();
   expect(screen.queryByLabelText("leafletPro.prompts")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("leafletPro.copyLine"), { target: { value: "Read title" } });
+  fireEvent.change(screen.getByLabelText("leafletPro.adContent"), { target: { value: "Read content" } });
+  fireEvent.click(screen.getByRole("button", { name: "creation.next" }));
+  await screen.findByText("budget: https://example.com/uploaded-read.png");
   expect(ApiService.generateLeaflet).not.toHaveBeenCalled();
+  expect(ApiService.consumeLeafletTokens).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "no reward" }));
+  fireEvent.click(screen.getByRole("button", { name: "creation.proceedToCoupon" }));
+  fireEvent.click(screen.getByRole("button", { name: "draft coupon" }));
+  fireEvent.click(screen.getByRole("button", { name: "creation.back" }));
   fireEvent.click(screen.getByRole("button", { name: "creation.noCoupon" }));
   await screen.findByText("flyer list");
-  expect(ApiService.uploadFilesFromData).toHaveBeenCalledWith({ coverPhoto: "blob:uploaded-read" });
+  expect(ApiService.uploadFilesFromData).toHaveBeenCalledWith({ coverPhoto: file });
+  expect(ApiService.uploadFilesFromData).not.toHaveBeenCalledWith(expect.objectContaining({ couponFile: expect.anything() }));
   expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({
     type: "leaflet",
-    data: expect.objectContaining({ coverPhoto: "https://example.com/uploaded-read.png" }),
+    data: expect.objectContaining({ coverPhoto: "https://example.com/uploaded-read.png", coupons: [], coupon: {} }),
   }));
 });
 

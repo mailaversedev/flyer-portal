@@ -1,5 +1,12 @@
 {
   "flyerContent": {
+    "createFlyer": "Create flyer",
+    "steps": "Flyer creation steps",
+    "optionalCoupon": "Coupon Builder (optional)",
+    "publish": "Publish",
+    "replaceImage": "Replace image",
+    "invalidImage": "Please select an image file.",
+    "invalidSurveyQuestions": "Choose a type and enter text for each question. Choice questions need at least one answer.",
     "imageReadFailed": "Could not read the selected image. Please try again.",
     "preview": "Flyer image preview",
     "ratioRequired": "Aspect ratio is required",
@@ -748,8 +755,8 @@
     "updating": "Saving...",
     "loadingFlyer": "Loading flyer...",
     "assetLocked": "Uploaded assets, coupon settings, and budget are read-only during editing.",
-    "proceedToCoupon": "Proceed to Coupon Builder",
-    "noCoupon": "No Coupon this time",
+    "proceedToCoupon": "Add coupon",
+    "noCoupon": "Publish without coupon",
     "content": "Content",
     "background": "Background",
     "surveyQuestions": "Survey Questions",
@@ -920,6 +927,7 @@
     "enterAnswer": "Enter your answer...",
     "select": "Select",
     "questionMandatory": "Question text is mandatory",
+    "typeRequired": "Choose a question type",
     "answerRequired": "At least one answer is required for choice questions"
   },
   "couponBuilder": {

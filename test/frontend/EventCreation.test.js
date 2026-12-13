@@ -134,12 +134,10 @@ test("uses the original event fields and publishes through event targeting witho
   change("eventCreation.imagePrompt", "A neighbourhood gathering");
   expect(screen.queryByRole("button", { name: "qrGeneration.upload" })).not.toBeInTheDocument();
   expect(screen.queryByText("qrGeneration.backgroundInformation")).not.toBeInTheDocument();
-  for (const field of [
-    "qrGeneration.website", "leafletPro.aspectRatio", "leafletPro.resolution", "leafletPro.primaryColor",
-    "leafletPro.moodboard", "leafletPro.uploadLogo", "leafletPro.uploadProduct",
-  ]) {
-    expect(screen.queryByLabelText(field)).not.toBeInTheDocument();
-  }
+  expect(screen.queryByLabelText("qrGeneration.website")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("leafletPro.aspectRatio")).toHaveValue("1:1");
+  expect(screen.getByLabelText("leafletPro.resolution")).toHaveValue("1K");
+  expect(screen.queryByText("flyerContent.optionalCoupon")).not.toBeInTheDocument();
   expect(screen.getByLabelText("eventCreation.eventTitle")).toHaveAttribute("maxlength", "160");
   expect(screen.getByLabelText("eventCreation.description")).toHaveAttribute("maxlength", "5000");
   await screen.findByRole("option", { name: "Merchant" });

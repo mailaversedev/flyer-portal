@@ -8,6 +8,7 @@ import TargetBudget from "../../../components/Flyer/TargetBudget";
 import Step1Background from "../../../components/Flyer/QR/Step1Background";
 import { QRWebsiteField } from "../../../components/Flyer/QR/QRDetails";
 import FlyerContentStep from "../../../components/Flyer/FlyerContentStep";
+import { FlyerCreationActions, FlyerCreationSteps } from "../../../components/Flyer/FlyerCreationNavigation";
 import QRCodeModal from "../../../components/Flyer/QR/QRCodeModal";
 import { validateTargetBudgetStep } from "../../../utils/FlyerValidationUtil";
 import CouponBuilder from "../../../components/Flyer/CouponBuilder";
@@ -17,7 +18,7 @@ import CreditRequestModal from "../../Wallet/CreditRequestModal";
 import ApiService from "../../../services/ApiService";
 import { isSuperAdmin } from "../../../utils/AuthUtil";
 import { createCreativeDefaults, getCreativeValidationErrors, getFlyerGenerationTokenCost, mergeFlyerContent, withoutCreativeFiles } from "../../../utils/FlyerContentUtil";
-import { normalizeLeafletResolution } from "../../../utils/LeafletNormalizationUtil";
+import { generateFlyerCover } from "../../../utils/FlyerCoverGeneration";
 import "./QRGeneration.css";
 
 const DEFAULT_QR_DATA = {
@@ -64,7 +65,7 @@ const QRGeneration = () => {
   const [loading, setLoading] = useState("");
   const [isFetching, setIsFetching] = useState(isEditMode);
   const [loadedFlyerId, setLoadedFlyerId] = useState(null);
-  const [uploadedFile] = useState(
+  const [uploadedFile, setUploadedFile] = useState(
     () => (!isEditMode ? location.state?.uploadedFile || null : null),
   );
   const [history, setHistory] = useState([]);
@@ -148,6 +149,13 @@ const QRGeneration = () => {
     updateQrData({ [field]: value });
   };
 
+  const changeUpload = (file) => {
+    setUploadedFile(file);
+    updateQrData({ coverPhoto: null });
+    setHistory([]);
+    setIsFreeAttempt(false);
+  };
+
   const handleProceedToQRCode = async () => {
     const validCreative = step1Ref.current?.validateRequiredFields();
     if (!validateRequiredFields() || !validCreative) {
@@ -166,33 +174,9 @@ const QRGeneration = () => {
         if (!qrData.flyerPrompts.trim()) {
           throw new Error(t("qrGeneration.promptRequired"));
         }
-        if (!isSuperAdminUser) {
-          const wallet = await ApiService.getCompanyWallet();
-          if (!wallet.success || !wallet.data) throw new Error(t("qrGeneration.walletFailed"));
-          const freeAttempts = Number(wallet.data.dailyFreeAttemptsRemaining);
-          const balance = Number(wallet.data.balance);
-          if (!Number.isFinite(freeAttempts) || !Number.isFinite(balance)) {
-            throw new Error(t("qrGeneration.walletFailed"));
-          }
-          const tokenCost = getFlyerGenerationTokenCost(qrData.resolution);
-          if (freeAttempts <= 0 && balance < tokenCost) {
-            throw new Error(t("leafletCreation.tokenIndicatorLowBalance"));
-          }
-        }
-        const result = await ApiService.generateLeaflet(qrData);
-        coverPhoto = result.images?.[0]?.url || result.flyer_output_path;
-        if (!coverPhoto || !/^https:\/\//i.test(coverPhoto)) {
-          throw new Error(t("qrGeneration.imageFailed"));
-        }
-        let freeAttempt = false;
-        if (!isSuperAdminUser) {
-          const billing = await ApiService.consumeLeafletTokens({
-            resolution: normalizeLeafletResolution(qrData.resolution),
-            flyerOutputPath: coverPhoto,
-          });
-          if (!billing.success || !billing.data) throw new Error(billing.message || t("qrGeneration.billingFailed"));
-          freeAttempt = Boolean(billing.data.usedFreeAttempt);
-        }
+        const generated = await generateFlyerCover(qrData, { isSuperAdminUser, t });
+        coverPhoto = generated.coverPhoto;
+        const { freeAttempt } = generated;
         setHistory((previous) =>
           freeAttempt === isFreeAttempt
             ? [coverPhoto, ...previous.filter((url) => url !== coverPhoto)].slice(0, 3)
@@ -239,7 +223,7 @@ const QRGeneration = () => {
     setShowQRModal(false);
   };
 
-  const handleCreate = async () => {
+  const handleCreate = async (includeCoupons) => {
     try {
       const validation = validateTargetBudgetStep({
         data: qrData,
@@ -257,7 +241,7 @@ const QRGeneration = () => {
       const uploadedFileUrls = await ApiService.uploadFilesFromData({
         coverPhoto: qrData.coverPhoto,
       });
-      const coupons = await uploadFlyerCoupons(qrData, t);
+      const coupons = includeCoupons ? await uploadFlyerCoupons(qrData, t) : [];
       // QR persistence and its locked-asset edit form use the legacy description field.
       const { adContent, ...persistentQrData } = withoutCreativeFiles(qrData);
       const finalQrData = {
@@ -319,28 +303,9 @@ const QRGeneration = () => {
   };
 
   return (
-    <div className="qr-generation">
-      <div className="qr-container">
-        {!isEditMode && (
-          <div className="step-header">
-            <div className="step-indicators">
-              <div className={`step-indicator ${currentStep >= 1 ? "active" : ""}`}>
-                <span className="step-number">1</span>
-                <span className="step-label">{t("creation.content")}</span>
-              </div>
-              <div className={`step-connector ${currentStep >= 2 ? "active" : ""}`}></div>
-              <div className={`step-indicator ${currentStep >= 2 ? "active" : ""}`}>
-                <span className="step-number">2</span>
-                <span className="step-label">{t("creation.targetBudget")}</span>
-              </div>
-              <div className={`step-connector ${currentStep >= 3 ? "active" : ""}`}></div>
-              <div className={`step-indicator ${currentStep >= 3 ? "active" : ""}`}>
-                <span className="step-number">3</span>
-                <span className="step-label">{t("creation.createCoupon")}</span>
-              </div>
-            </div>
-          </div>
-        )}
+    <div className={isEditMode ? "qr-generation" : "flyer-creation"}>
+      <div className={isEditMode ? "qr-container" : "creation-container"}>
+        {!isEditMode && <FlyerCreationSteps step={currentStep} withCoupons />}
 
         <div className="step-content">
           {isFetching ? (
@@ -361,11 +326,12 @@ const QRGeneration = () => {
                   data={qrData}
                   onUpdate={updateQrData}
                   showTags={false}
-                  showDesignFields={false}
                   copyLabels={{ header: t("qrGeneration.header"), adContent: t("qrGeneration.adContent") }}
                   promptLabel={t("qrGeneration.imagePrompt")}
                   getValidationErrors={(data) => uploadedFile || data.coverPhoto ? {} : getCreativeValidationErrors(data, t)}
                   uploadedFile={uploadedFile}
+                  onUploadChange={changeUpload}
+                  disabled={Boolean(loading)}
                   generationHint={isSuperAdminUser
                     ? t("leafletCreation.tokenIndicatorSuperAdmin")
                     : t("flyerContent.generationCost", {
@@ -399,6 +365,7 @@ const QRGeneration = () => {
           </div>
         )}
 
+        {isEditMode ? (
         <div className="step-navigation">
           <button
             className="nav-button back-button"
@@ -409,7 +376,6 @@ const QRGeneration = () => {
             {t("creation.back")}
           </button>
 
-          {isEditMode ? (
             <button
               className="nav-button next-button"
               onClick={handleUpdate}
@@ -417,59 +383,15 @@ const QRGeneration = () => {
             >
               {loading ? t("creation.updating") : t("creation.saveChanges")}
             </button>
-          ) : (
-            <>
-              {currentStep === 1 && (
-                <button
-                  className={`nav-button next-button ${errors.website || !qrData.website || qrData.website.trim() === "" ? "disabled" : ""}`}
-                  onClick={handleProceedToQRCode}
-                  disabled={
-                    loading ||
-                    errors.website ||
-                    !qrData.website ||
-                    qrData.website.trim() === ""
-                  }
-                >
-                  {t("qrGeneration.proceedToQr")}
-                </button>
-              )}
-
-              {currentStep === 2 && (
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <button
-                    className="nav-button"
-                    onClick={handleCreate}
-                    disabled={loading}
-                    style={{
-                      backgroundColor: "transparent",
-                      border: "1px solid #3b82f6",
-                      color: "#3b82f6",
-                    }}
-                  >
-                    {t("creation.noCoupon")}
-                  </button>
-                  <button
-                    className="nav-button next-button"
-                    onClick={handleNext}
-                    disabled={loading}
-                  >
-                    {t("creation.proceedToCoupon")}
-                  </button>
-                </div>
-              )}
-
-              {currentStep === 3 && (
-                <button
-                  className="nav-button complete-button"
-                  onClick={handleCreate}
-                  disabled={loading}
-                >
-                  {t("creation.create")}
-                </button>
-              )}
-            </>
-          )}
         </div>
+        ) : (
+          <FlyerCreationActions
+            step={currentStep} withCoupons busy={Boolean(loading)}
+            onBack={handleBack} onNext={currentStep === 1 ? handleProceedToQRCode : handleNext}
+            onPublish={handleCreate} nextLabel={t("qrGeneration.proceedToQr")}
+            nextDisabled={Boolean(errors.website) || !qrData.website.trim()}
+          />
+        )}
       </div>
 
       {needsCredit && (

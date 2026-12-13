@@ -5,6 +5,7 @@ import { ChevronLeft, Sparkles } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router";
 
 import FlyerContentStep from "../../../components/Flyer/FlyerContentStep";
+import { FlyerCreationActions, FlyerCreationSteps } from "../../../components/Flyer/FlyerCreationNavigation";
 import TargetBudget from "../../../components/Flyer/TargetBudget";
 import CreditRequestModal from "../../Wallet/CreditRequestModal";
 import { validateTargetBudgetStep } from "../../../utils/FlyerValidationUtil";
@@ -17,7 +18,8 @@ import {
   normalizeLeafletResolution,
   normalizeTypographyEntries,
 } from "../../../utils/LeafletNormalizationUtil";
-import { createCreativeDefaults, getFlyerGenerationTokenCost } from "../../../utils/FlyerContentUtil";
+import { createCreativeDefaults, getFlyerGenerationTokenCost, mergeFlyerContent, withoutCreativeFiles } from "../../../utils/FlyerContentUtil";
+import { getProLeafletValidationErrors } from "../../../utils/LeafletValidationUtil";
 import { ALL_DISTRICTS } from "../../../utils/DistrictTargeting";
 import "../../../components/Flyer/Leaflet/Step1Content.css";
 import "./Leaflet.css";
@@ -270,7 +272,7 @@ const LeafletCreation = () => {
   const [merchantOptions, setMerchantOptions] = useState([]);
   const step1Ref = useRef();
   const navigate = useNavigate();
-  const isDirectUpload = Boolean(location.state?.isDirectUpload);
+  const [uploadedFile, setUploadedFile] = useState(() => location.state?.uploadedFile || null);
   const { postFlyer, needsCredit, closeCreditRequest, completeCreditRequest } = useFlyerPosting();
 
   const tokenCost = getFlyerGenerationTokenCost(leafletData.resolution);
@@ -285,15 +287,12 @@ const LeafletCreation = () => {
       return;
     }
 
-    const uploadedImage = location.state?.isDirectUpload && location.state?.uploadedImage;
-    setLeafletData({
-      ...DEFAULT_LEAFLET_DATA,
-      ...(uploadedImage ? { coverPhoto: uploadedImage } : {}),
-    });
+    setUploadedFile(location.state?.uploadedFile || null);
+    setLeafletData(DEFAULT_LEAFLET_DATA);
     setGeneratedHistory([]);
     setIsFreeAttempt(false);
     closeCreditRequest();
-    setCurrentStep(uploadedImage ? 2 : 1);
+    setCurrentStep(1);
   }, [isEditMode, location.key, location.state, closeCreditRequest]);
 
   useEffect(() => {
@@ -378,7 +377,12 @@ const LeafletCreation = () => {
         return;
       }
 
-      if (!isSuperAdminUser && walletSummary && !canGenerate) {
+      if (leafletData.coverPhoto) {
+        setCurrentStep(2);
+        return;
+      }
+
+      if (!uploadedFile && !isSuperAdminUser && walletSummary && !canGenerate) {
         toast.error(t("leafletCreation.tokenIndicatorLowBalance"));
         return;
       }
@@ -386,6 +390,13 @@ const LeafletCreation = () => {
       setLoading(t("leafletCreation.generatingWait"));
 
       try {
+        if (uploadedFile) {
+          const { coverPhoto } = await ApiService.uploadFilesFromData({ coverPhoto: uploadedFile });
+          if (!coverPhoto || !/^https:\/\//i.test(coverPhoto)) throw new Error(t("flyerContent.imageReadFailed"));
+          setLeafletData((previous) => ({ ...previous, coverPhoto }));
+          setCurrentStep(2);
+          return;
+        }
         const isFree = !isSuperAdminUser && freeAttemptsRemaining > 0;
         const selectedMerchant = merchantOptions.find(
           (company) => company.id === leafletData.companyId,
@@ -453,7 +464,6 @@ const LeafletCreation = () => {
     if (currentStep === 2) {
       const validation = validateTargetBudgetStep({
         data: leafletData,
-        isDirectUpload,
         t,
       });
       if (!validation.isValid) {
@@ -476,23 +486,21 @@ const LeafletCreation = () => {
     navigate(isEditMode ? "/dashboard" : "/flyer");
   };
 
-  const handleCreate = async () => {
+  const handleCreate = async (includeCoupons) => {
+    const validation = validateTargetBudgetStep({ data: leafletData, t });
+    if (!validation.isValid) {
+      toast.error(`${t("targetBudget.completeRequiredFields")} ${validation.missingFields.join(", ")}`);
+      return;
+    }
     try {
       setLoading(t("leafletCreation.creatingWait"));
 
       const uploadedFileUrls = await ApiService.uploadFilesFromData({
         coverPhoto: leafletData.coverPhoto,
       });
-      const coupons = await uploadFlyerCoupons(leafletData, t);
+      const coupons = includeCoupons ? await uploadFlyerCoupons(leafletData, t) : [];
 
-      const {
-        referenceFlyer,
-        productPhoto,
-        backgroundPhoto,
-        coupon,
-        companyId,
-        ...remainingData
-      } = leafletData;
+      const { companyId, ...remainingData } = withoutCreativeFiles(leafletData);
 
       const finalData = {
         ...remainingData,
@@ -558,29 +566,17 @@ const LeafletCreation = () => {
     }));
   };
 
+  const changeUpload = (file) => {
+    setUploadedFile(file);
+    setLeafletData((previous) => ({ ...previous, coverPhoto: null }));
+    setGeneratedHistory([]);
+    setIsFreeAttempt(false);
+  };
+
   return (
     <div className="flyer-creation">
       <div className="creation-container">
-        {!isEditMode && (
-          <div className="step-header">
-            <div className="step-indicators">
-              <div className={`step-indicator ${currentStep >= 1 ? "active" : ""}`}>
-                <span className="step-number">1</span>
-                <span className="step-label">{t("creation.content")}</span>
-              </div>
-              <div className={`step-connector ${currentStep >= 2 ? "active" : ""}`}></div>
-              <div className={`step-indicator ${currentStep >= 2 ? "active" : ""}`}>
-                <span className="step-number">2</span>
-                <span className="step-label">{t("creation.targetBudget")}</span>
-              </div>
-              <div className={`step-connector ${currentStep >= 3 ? "active" : ""}`}></div>
-              <div className={`step-indicator ${currentStep >= 3 ? "active" : ""}`}>
-                <span className="step-number">3</span>
-                <span className="step-label">{t("creation.createCoupon")}</span>
-              </div>
-            </div>
-          </div>
-        )}
+        {!isEditMode && <FlyerCreationSteps step={currentStep} withCoupons />}
 
         <div className="step-content">
           {isFetching ? (
@@ -591,7 +587,7 @@ const LeafletCreation = () => {
             <>
               {currentStep === 1 && (
                 <>
-                  <div
+                  {!uploadedFile && <div
                     style={{
                       display: "flex",
                       justifyContent: "flex-end",
@@ -614,17 +610,28 @@ const LeafletCreation = () => {
                       <Sparkles size={16} />
                       {t("creation.pro")}
                     </span>
-                  </div>
+                  </div>}
 
                   <FlyerContentStep
                     ref={step1Ref}
                     data={leafletData}
-                    onUpdate={updateLeafletData}
+                    onUpdate={(updates) => setLeafletData((previous) => mergeFlyerContent(previous, updates, Boolean(uploadedFile)))}
                     isSuperAdminUser={isSuperAdminUser}
                     merchantOptions={merchantOptions}
+                    uploadedFile={uploadedFile}
+                    onUploadChange={changeUpload}
+                    disabled={Boolean(loading)}
+                    getValidationErrors={(values) => {
+                      const errors = getProLeafletValidationErrors(values);
+                      if (uploadedFile) {
+                        delete errors.aspectRatio;
+                        delete errors.flyerPrompts;
+                      }
+                      return errors;
+                    }}
                   />
 
-                  <div
+                  {!uploadedFile && <div
                     style={{
                       marginTop: "20px",
                       padding: "18px 20px",
@@ -707,7 +714,7 @@ const LeafletCreation = () => {
                           ? t("leafletCreation.tokenIndicatorReady")
                           : t("leafletCreation.tokenIndicatorLowBalance")}
                     </div>
-                  </div>
+                  </div>}
                 </>
               )}
 
@@ -718,7 +725,6 @@ const LeafletCreation = () => {
                   onWalletRefresh={setWalletSummary}
                   onUpdate={updateLeafletData}
                   history={generatedHistory}
-                  isDirectUpload={isDirectUpload}
                   isFreeAttempt={isFreeAttempt}
                   isSuperAdminUser={isSuperAdminUser}
                   merchantOptions={merchantOptions}
@@ -741,6 +747,7 @@ const LeafletCreation = () => {
           </div>
         )}
 
+        {isEditMode ? (
         <div className="step-navigation">
           <button
             className="nav-button back-button"
@@ -751,7 +758,6 @@ const LeafletCreation = () => {
             {t("creation.back")}
           </button>
 
-          {isEditMode ? (
             <button
               className="nav-button next-button"
               onClick={handleUpdate}
@@ -759,54 +765,14 @@ const LeafletCreation = () => {
             >
               {loading ? t("creation.updating") : t("creation.saveChanges")}
             </button>
-          ) : (
-            <>
-              {currentStep === 1 && (
-                <button
-                  className="nav-button next-button"
-                  onClick={handleNext}
-                  disabled={loading || (!isSuperAdminUser && walletSummary && !canGenerate)}
-                >
-                  {loading ? t("leafletCreation.generating") : t("creation.next")}
-                </button>
-              )}
-
-              {currentStep === 2 && (
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <button
-                    className="nav-button"
-                    onClick={handleCreate}
-                    disabled={loading}
-                    style={{
-                      backgroundColor: "transparent",
-                      border: "1px solid #3b82f6",
-                      color: "#3b82f6",
-                    }}
-                  >
-                    {t("creation.noCoupon")}
-                  </button>
-                  <button
-                    className="nav-button next-button"
-                    onClick={handleNext}
-                    disabled={loading}
-                  >
-                    {t("creation.proceedToCoupon")}
-                  </button>
-                </div>
-              )}
-
-              {currentStep === 3 && (
-                <button
-                  className="nav-button generate-button"
-                  onClick={handleCreate}
-                  disabled={loading}
-                >
-                  {t("creation.create")}
-                </button>
-              )}
-            </>
-          )}
         </div>
+        ) : (
+          <FlyerCreationActions
+            step={currentStep} withCoupons busy={Boolean(loading) || isFetching}
+            onBack={handleBack} onNext={handleNext} onPublish={handleCreate}
+            nextDisabled={!uploadedFile && !leafletData.coverPhoto && !isSuperAdminUser && Boolean(walletSummary) && !canGenerate}
+          />
+        )}
 
         {needsCredit && (
           <CreditRequestModal

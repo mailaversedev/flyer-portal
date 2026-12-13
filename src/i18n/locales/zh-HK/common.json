@@ -1,5 +1,12 @@
 {
   "flyerContent": {
+    "createFlyer": "建立傳單",
+    "steps": "傳單建立步驟",
+    "optionalCoupon": "優惠券建立器（選填）",
+    "publish": "發佈",
+    "replaceImage": "更換圖片",
+    "invalidImage": "請選擇圖片檔案。",
+    "invalidSurveyQuestions": "請為每條問題選擇類型並輸入題目。選擇題最少需要一個答案。",
     "imageReadFailed": "未能讀取所選圖片，請重試。",
     "preview": "傳單圖片預覽",
     "ratioRequired": "請選擇圖片比例",
@@ -750,8 +757,8 @@
     "updating": "儲存中...",
     "loadingFlyer": "正在載入傳單...",
     "assetLocked": "編輯模式下不能修改已上傳素材、優惠券設定及預算。",
-    "proceedToCoupon": "前往優惠券建立器",
-    "noCoupon": "今次不使用優惠券",
+    "proceedToCoupon": "新增優惠券",
+    "noCoupon": "不加優惠券並發佈",
     "content": "內容",
     "background": "背景",
     "surveyQuestions": "問卷問題",
@@ -892,6 +899,7 @@
     "noCoverPhoto": "尚未上傳封面圖片"
   },
   "queryStep2": {
+    "typeRequired": "請選擇問題類型",
     "questionsList": "問題列表",
     "question": "問題 {{number}}",
     "removeQuestion": "移除問題",

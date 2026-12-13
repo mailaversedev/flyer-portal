@@ -107,7 +107,7 @@ test("direct upload from the QR card enters the QR flow without generation or bi
   const file = new File(["image"], "flyer.png", { type: "image/png" });
   userEvent.upload(screen.getByLabelText("flyerPage.qrTitle: flyerPage.leafletSecondary"), file);
   expect(await screen.findByText("flyer.png")).toBeInTheDocument();
-  expect(screen.queryByAltText("Cover preview")).not.toBeInTheDocument();
+  expect(screen.getByAltText("flyerContent.preview")).toBeInTheDocument();
   enterWebsite();
   await proceedToBudget();
   expect(ApiService.uploadFilesFromData).toHaveBeenCalledWith({ coverPhoto: file });
@@ -189,7 +189,7 @@ test("QR modal cancel preserves the image, and the coupon step can create the fl
   expect(ApiService.uploadFilesFromData).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "creation.proceedToCoupon" }));
   expect(screen.getByText("coupon")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "creation.create" }));
+  fireEvent.click(screen.getByRole("button", { name: "flyerContent.publish" }));
   await waitFor(() => expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({
     type: "qr",
     data: expect.objectContaining({ coverPhoto: "https://example.com/uploaded.png" }),
@@ -213,29 +213,30 @@ test("editing an existing QR flyer keeps the image locked and saves only editabl
   expect(ApiService.updateFlyer.mock.calls[0][1]).not.toHaveProperty("coverPhoto");
 });
 
-test("Scan creation shows Website and original copy/prompt fields without legacy background or Pro controls", async () => {
+test("Scan creation uses Pro controls and bills the selected resolution", async () => {
   renderFlow();
   expect(screen.getByLabelText("qrGeneration.website")).toBeRequired();
   expect(screen.queryByText("qrGeneration.backgroundInformation")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "qrGeneration.upload" })).not.toBeInTheDocument();
   for (const field of [
     "dashboard.adType", "qrGeneration.location", "qrGeneration.startingDate", "qrGeneration.promotionMessage",
-    "leafletPro.aspectRatio", "leafletPro.resolution", "leafletPro.primaryColor", "leafletPro.moodboard",
-    "leafletPro.uploadLogo", "leafletPro.uploadProduct",
   ]) {
     expect(screen.queryByLabelText(field)).not.toBeInTheDocument();
   }
+  expect(screen.getByLabelText("leafletPro.aspectRatio")).toHaveValue("1:1");
+  expect(screen.getByLabelText("leafletPro.resolution")).toHaveValue("1K");
+  fireEvent.change(screen.getByLabelText("leafletPro.resolution"), { target: { value: "2K" } });
   enterWebsite();
   fireEvent.change(screen.getByLabelText("qrGeneration.imagePrompt"), { target: { value: "Sale" } });
   fireEvent.change(screen.getByLabelText("qrGeneration.header"), { target: { value: "Sale title" } });
   fireEvent.change(screen.getByLabelText("qrGeneration.adContent"), { target: { value: "Shared description" } });
   await proceedToBudget();
   expect(ApiService.generateLeaflet).toHaveBeenCalledWith(expect.objectContaining({
-    aspectRatio: "1:1", resolution: "1K", header: "Sale title",
+    aspectRatio: "1:1", resolution: "2K", header: "Sale title",
     adContent: "Shared description", productDescriptions: "Shared description",
   }));
   expect(ApiService.consumeLeafletTokens).toHaveBeenCalledWith({
-    resolution: "1K", flyerOutputPath: "https://example.com/generated.png",
+    resolution: "2K", flyerOutputPath: "https://example.com/generated.png",
   });
   fireEvent.click(screen.getByRole("button", { name: "creation.noCoupon" }));
   await waitFor(() => expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({

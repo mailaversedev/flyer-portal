@@ -1,8 +1,26 @@
 # Shared flyer content experience
 
-Status: shared content editor implemented for Read, Scan and Event creation.
+Status: the shared creation flow now covers Read, Scan, Survey and Event.
 
-## Implemented
+## Current creation flow
+
+1. **Create flyer:** Every chooser card offers FlyerGenie and Direct Upload.
+   Both enter the same `FlyerContentStep` wrapper, which uses the unchanged
+   `Step1ContentPro`. Uploads show a preview, can be replaced, and bypass
+   generation billing. Survey questions and event details sit below the shared
+   editor; Scan keeps its website field and QR confirmation before Step 2.
+2. **Target & Budget:** Every type uses `TargetBudget`. Survey and Event publish
+   here with no coupon step. Event keeps its organizer, access, reward and
+   publication rules.
+3. **Coupon Builder (optional):** Read and Scan can add coupons or publish
+   without them from Step 2. Skipping excludes any coupon draft from publication.
+
+Read and Survey default to 4:5 / 2K; Scan and Event retain 1:1 / 1K defaults.
+Scan bills for the selected resolution. Survey Genie uses the existing flyer
+generation wallet/free-attempt rules; Event stays super-admin-only and does not
+consume tokens. Existing flyer edit routes are unchanged.
+
+## Previous implementation (historical)
 
 - All three creation pages render `FlyerContentStep`, which reuses `Step1ContentPro`.
   The wrapper shares the full-width responsive layout; the editor supports

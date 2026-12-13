@@ -6,6 +6,7 @@ import ApiService from "../../../services/ApiService";
 import { isSuperAdmin } from "../../../utils/AuthUtil";
 import TargetBudget from "../../../components/Flyer/TargetBudget";
 import FlyerContentStep from "../../../components/Flyer/FlyerContentStep";
+import { FlyerCreationActions, FlyerCreationSteps } from "../../../components/Flyer/FlyerCreationNavigation";
 import { createCreativeDefaults, getCreativeValidationErrors, mergeFlyerContent, withoutCreativeFiles } from "../../../utils/FlyerContentUtil";
 import eventUtils from "../../../utils/EventCreationUtil";
 import "./Leaflet.css";
@@ -33,7 +34,7 @@ const EventCreation = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const [uploadedFile] = useState(location.state?.uploadedFile || null);
+  const [uploadedFile, setUploadedFile] = useState(location.state?.uploadedFile || null);
   const [iconPreview, setIconPreview] = useState("");
   const [step, setStep] = useState(1);
   const [history, setHistory] = useState([]);
@@ -45,6 +46,11 @@ const EventCreation = () => {
     setData((previous) => mergeFlyerContent(previous, updates, Boolean(uploadedFile)));
   const update = (key, value) =>
     updateContent({ [key]: value });
+  const changeUpload = (file) => {
+    setUploadedFile(file);
+    update("coverPhoto", "");
+    setHistory([]);
+  };
   const merchant = companies.find((company) => company.id === data.companyId) || eventUtils.MAILAVERSE_ORGANIZER;
   const defaultIcon = merchant.icon || eventUtils.MAILAVERSE_ORGANIZER.icon;
 
@@ -140,19 +146,7 @@ const EventCreation = () => {
     <div className="flyer-creation event-creation">
       <div className="creation-container">
       <h1>{t("eventCreation.title")}</h1>
-      <div className="step-header">
-        <div className="step-indicators" role="group" aria-label={t("eventCreation.steps")}>
-          <div className="step-indicator active" aria-current={step === 1 ? "step" : undefined}>
-            <span className="step-number">1</span>
-            <span className="step-label">{t("eventCreation.detailsStep")}</span>
-          </div>
-          <div className={`step-connector ${step >= 2 ? "active" : ""}`} aria-hidden="true" />
-          <div className={`step-indicator ${step >= 2 ? "active" : ""}`} aria-current={step === 2 ? "step" : undefined}>
-            <span className="step-number">2</span>
-            <span className="step-label">{t("creation.targetBudget")}</span>
-          </div>
-        </div>
-      </div>
+      <FlyerCreationSteps step={step} />
       <form onSubmit={submit} className="step-content" aria-label={t("eventCreation.title")}>
         <fieldset disabled={busy} className="event-fields">
         {step === 1 ? <FlyerContentStep
@@ -160,7 +154,6 @@ const EventCreation = () => {
           data={data}
           onUpdate={updateContent}
           showTags={false}
-          showDesignFields={false}
           promptLabel={t("eventCreation.imagePrompt")}
           copyLabels={{
             header: t("eventCreation.eventTitle"),
@@ -175,6 +168,7 @@ const EventCreation = () => {
             return errors;
           }}
           uploadedFile={uploadedFile}
+          onUploadChange={changeUpload}
           generationHint={t("leafletCreation.tokenIndicatorSuperAdmin")}
         >
         <div className="content-section">
@@ -282,12 +276,12 @@ const EventCreation = () => {
           isEvent
         />}
         </fieldset>
-        <div className="step-navigation">
-          <button className="nav-button back-button" disabled={busy} type="button" onClick={() => step === 2 ? setStep(1) : navigate("/flyer")}>{t("creation.back")}</button>
-          <button className="nav-button next-button" disabled={busy} type="submit">
-            {busy ? t(step === 1 ? "eventCreation.preparingImage" : "eventCreation.saving") : t(step === 1 ? "creation.next" : "eventCreation.create")}
-          </button>
-        </div>
+        <FlyerCreationActions
+          step={step} busy={busy} submit
+          onBack={() => step === 2 ? setStep(1) : navigate("/flyer")}
+          nextLabel={t(busy ? "eventCreation.preparingImage" : "creation.next")}
+          publishLabel={t(busy ? "eventCreation.saving" : "eventCreation.create")}
+        />
       </form>
       </div>
     </div>

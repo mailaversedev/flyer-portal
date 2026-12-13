@@ -38,9 +38,10 @@ const Flyer = () => {
       title: t("flyerPage.surveyTitle"),
       subtitle: t("flyerPage.surveySubtitle"),
       icon: "survey",
-      primaryButton: t("flyerPage.select"),
+      primaryButton: t("flyerPage.leafletPrimary"),
+      secondaryButton: t("flyerPage.leafletSecondary"),
       primaryRoute: "/flyer/create/query",
-      isPrimary: false,
+      isPrimary: true,
     },
     {
       id: 3,

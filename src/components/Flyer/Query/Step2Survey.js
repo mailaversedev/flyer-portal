@@ -3,6 +3,15 @@ import { Plus, ChevronDown, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import "./Step2Survey.css";
 
+const QUESTION_TYPES = ["multiple-choice", "single-choice", "text-input", "rating"];
+const isChoiceQuestion = ({ type }) => type === "multiple-choice" || type === "single-choice";
+const hasChoiceAnswer = ({ answers }) => answers.some((answer) => answer?.trim());
+
+export const isSurveyQuestionValid = (question) =>
+  QUESTION_TYPES.includes(question.type) &&
+  Boolean(question.question?.trim()) &&
+  (!isChoiceQuestion(question) || hasChoiceAnswer(question));
+
 const Step2Survey = ({ data, onUpdate }) => {
   const { t } = useTranslation();
   const questions =
@@ -105,22 +114,18 @@ const Step2Survey = ({ data, onUpdate }) => {
   const validateQuestion = (question) => {
     const errors = [];
 
+    if (!QUESTION_TYPES.includes(question.type)) {
+      errors.push(t("queryStep2.typeRequired"));
+    }
+
     // Question text is mandatory
     if (!question.question || question.question.trim() === "") {
       errors.push(t("queryStep2.questionMandatory"));
     }
 
     // At least one answer is required for multiple choice and single choice
-    if (
-      question.type === "multiple-choice" ||
-      question.type === "single-choice"
-    ) {
-      const validAnswers = question.answers.filter(
-        (answer) => answer && answer.trim() !== "",
-      );
-      if (validAnswers.length === 0) {
-        errors.push(t("queryStep2.answerRequired"));
-      }
+    if (isChoiceQuestion(question) && !hasChoiceAnswer(question)) {
+      errors.push(t("queryStep2.answerRequired"));
     }
 
     return errors;
@@ -129,7 +134,7 @@ const Step2Survey = ({ data, onUpdate }) => {
   const getQuestionValidationStatus = (question) => {
     const errors = validateQuestion(question);
     return {
-      isValid: errors.length === 0,
+      isValid: isSurveyQuestionValid(question),
       errors,
     };
   };
@@ -180,9 +185,10 @@ const Step2Survey = ({ data, onUpdate }) => {
           <div className="question-editor">
             <div className="form-section">
               <div className="form-group">
-                <label className="form-label">{t("queryStep2.questionType")}</label>
+                <label className="form-label" htmlFor="survey-question-type">{t("queryStep2.questionType")}</label>
                 <div className="select-wrapper">
                   <select
+                    id="survey-question-type"
                     className="form-select"
                     value={currentQuestion.type}
                     onChange={(e) =>
@@ -200,8 +206,9 @@ const Step2Survey = ({ data, onUpdate }) => {
               </div>
 
               <div className="form-group">
-                <label className="form-label">{t("queryStep2.questionLabel")}</label>
+                <label className="form-label" htmlFor="survey-question-text">{t("queryStep2.questionLabel")}</label>
                 <textarea
+                  id="survey-question-text"
                   className="form-textarea"
                   placeholder={t("queryStep2.answerPlaceholder")}
                   rows={3}
