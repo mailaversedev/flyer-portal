@@ -50,8 +50,8 @@ function harness({ remaining = 10 } = {}) {
     },
   };
   const router = createRouter({ db });
-  const handler = router.stack.find((layer) => layer.route?.path === "/events/check-in/:token" && layer.route.methods.post).route.stack.at(-1).handle;
-  const request = async () => {
+  const request = async (method = "post") => {
+    const handler = router.stack.find((layer) => layer.route?.path === "/events/check-in/:token" && layer.route.methods[method]).route.stack.at(-1).handle;
     const res = {
       statusCode: 200,
       status(code) { this.statusCode = code; return this; },
@@ -64,11 +64,34 @@ function harness({ remaining = 10 } = {}) {
   return { data, request };
 }
 
+test("check-in page displays escaped event and attendee details without confirming attendance", async () => {
+  const f = harness();
+  f.data.event.header = '<Event & "Friends">';
+  f.data.event.adContent = '<script>alert("event")</script>';
+  f.data.event.companyDisplayName = 'Organizer & Co';
+  f.data.event.venue = '<Main Hall>';
+  f.data.application.username = '<img src=x onerror=alert(1)>';
+  const response = await f.request("get");
+  assert.equal(response.statusCode, 200);
+  assert.match(response.body, /&lt;Event &amp; &quot;Friends&quot;&gt;/);
+  assert.match(response.body, /&lt;script&gt;alert\(&quot;event&quot;\)&lt;\/script&gt;/);
+  assert.match(response.body, /Organizer &amp; Co/);
+  assert.match(response.body, /&lt;Main Hall&gt;/);
+  assert.match(response.body, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.match(response.body, /class="status pending">Awaiting confirmation/);
+  assert.match(response.body, /<form method="post" action="\/events\/check-in\/a{64}">/);
+  assert.doesNotMatch(response.body, /<script|<img|<link/i);
+  assert.equal(f.data.application.confirmedAt, undefined);
+  assert.equal(f.data.event.confirmedCount, 0);
+});
+
 test("event check-in pays only once even when confirmation is repeated", async () => {
   const f = harness();
   const first = await f.request();
   assert.equal(first.statusCode, 200);
+  assert.match(first.body, /class="status confirmed">Attendance confirmed/);
   assert.match(first.body, /Reward credited: 5 Mailcoin/);
+  assert.doesNotMatch(first.body, /<form/);
   assert.equal(f.data.wallet.balance, 5);
   assert.equal(f.data.pool.remaining, 5);
   assert.equal(f.data.event.confirmedCount, 1);
@@ -77,6 +100,16 @@ test("event check-in pays only once even when confirmation is repeated", async (
   assert.equal(f.data.wallet.balance, 5);
   assert.equal(f.data.pool.remaining, 5);
   assert.equal(f.data.event.confirmedCount, 1);
+});
+
+test("check-in outside the event window shows a warning and keeps the confirmation action", async () => {
+  const f = harness();
+  f.data.event.startsAt = new Date(Date.now() + 60000).toISOString();
+  const response = await f.request();
+  assert.match(response.body, /class="status attention">Check-in is not open/);
+  assert.match(response.body, /<form method="post"/);
+  assert.equal(f.data.application.confirmedAt, undefined);
+  assert.equal(f.data.event.confirmedCount, 0);
 });
 
 test("an exhausted reward pool does not prevent attendance confirmation", async () => {
