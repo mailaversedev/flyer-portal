@@ -11,6 +11,8 @@ const FlyerContentStep = forwardRef(({
   const { t } = useTranslation();
   const inputRef = useRef(null);
   const [preview, setPreview] = useState("");
+  const hasImage = Boolean(uploadedFile || data.coverPhoto);
+  const previewSource = uploadedFile ? preview || data.coverPhoto : data.coverPhoto;
 
   useEffect(() => {
     if (!uploadedFile || typeof URL.createObjectURL !== "function") return;
@@ -31,28 +33,25 @@ const FlyerContentStep = forwardRef(({
   };
 
   return (
-    <div className="flyer-content-step">
+    <div className={`flyer-content-step${hasImage ? " flyer-content-with-preview" : ""}`}>
+      {hasImage && (
+        <aside className="flyer-content-preview" aria-label={t("flyerContent.preview")}>
+          {previewSource && <img className="flyer-cover-image" src={previewSource} alt={t("flyerContent.preview")} />}
+          {uploadedFile && <p className="flyer-content-hint">{uploadedFile.name}</p>}
+        </aside>
+      )}
       <div className="flyer-content-form">
-        {(onUploadChange || uploadedFile) && (
+        {onUploadChange && !hasImage && (
           <div className="flyer-content-actions">
-            {onUploadChange && <>
-              <input
-                ref={inputRef} type="file" accept="image/*" hidden onChange={selectFile}
-                aria-label={t(uploadedFile ? "flyerContent.replaceImage" : "flyerPage.leafletSecondary")}
-              />
-              {uploadedFile && (
-                <button type="button" className="nav-button back-button" disabled={disabled} onClick={() => onUploadChange(null)}>
-                  {t("flyerPage.leafletPrimary")}
-                </button>
-              )}
-              <button type="button" className="nav-button back-button" disabled={disabled} onClick={() => inputRef.current.click()}>
-                {t(uploadedFile ? "flyerContent.replaceImage" : "flyerPage.leafletSecondary")}
-              </button>
-            </>}
-            {uploadedFile && <span className="flyer-content-hint">{uploadedFile.name}</span>}
+            <input
+              ref={inputRef} type="file" accept="image/*" hidden onChange={selectFile}
+              aria-label={t("flyerPage.leafletSecondary")}
+            />
+            <button type="button" className="nav-button back-button" disabled={disabled} onClick={() => inputRef.current.click()}>
+              {t("flyerPage.leafletSecondary")}
+            </button>
           </div>
         )}
-        {uploadedFile && preview && <img className="flyer-upload-preview" src={preview} alt={t("flyerContent.preview")} />}
         <Step1ContentPro
           {...editorProps}
           ref={ref}

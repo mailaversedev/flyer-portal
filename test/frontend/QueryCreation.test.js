@@ -94,7 +94,7 @@ test("Survey validates questions before spending tokens, then publishes from Tar
   expect(data).not.toHaveProperty("coupons");
 });
 
-test("Survey direct upload opens Step 1, and replacing the cover retains its questions without generation", () => {
+test("Survey direct upload keeps the cover and questions on return without re-uploading", async () => {
   renderFlow("/flyer");
   userEvent.upload(screen.getByLabelText("flyerPage.surveyTitle: flyerPage.leafletSecondary"), new File(["first"], "first.png", { type: "image/png" }));
   expect(screen.getByText("first.png")).toBeInTheDocument();
@@ -103,18 +103,16 @@ test("Survey direct upload opens Step 1, and replacing the cover retains its que
   enterCopy();
   enterQuestion();
 
-  return (async () => {
-    next();
-    await screen.findByText("budget: https://example.com/uploaded-survey.png");
-    fireEvent.click(screen.getByRole("button", { name: "creation.back" }));
-    const replacement = new File(["second"], "second.png", { type: "image/png" });
-    const input = screen.getByLabelText("flyerContent.replaceImage", { selector: "input" });
-    userEvent.upload(input, replacement);
-    expect(screen.getByLabelText("queryStep2.questionLabel")).toHaveValue("What would you change?");
-    next();
-    await screen.findByText("budget: https://example.com/uploaded-survey.png");
-    expect(ApiService.uploadFilesFromData).toHaveBeenLastCalledWith({ coverPhoto: replacement });
-    expect(ApiService.generateLeaflet).not.toHaveBeenCalled();
-    expect(ApiService.consumeLeafletTokens).not.toHaveBeenCalled();
-  })();
+  next();
+  await screen.findByText("budget: https://example.com/uploaded-survey.png");
+  fireEvent.click(screen.getByRole("button", { name: "creation.back" }));
+  expect(screen.getByLabelText("queryStep2.questionLabel")).toHaveValue("What would you change?");
+  expect(screen.getByText("1. What would you change?")).toBeInTheDocument();
+  expect(screen.getByText("first.png")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "flyerPage.leafletSecondary" })).not.toBeInTheDocument();
+  next();
+  await screen.findByText("budget: https://example.com/uploaded-survey.png");
+  expect(ApiService.uploadFilesFromData).toHaveBeenCalledTimes(1);
+  expect(ApiService.generateLeaflet).not.toHaveBeenCalled();
+  expect(ApiService.consumeLeafletTokens).not.toHaveBeenCalled();
 });

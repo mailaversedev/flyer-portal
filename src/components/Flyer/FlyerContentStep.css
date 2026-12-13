@@ -6,6 +6,13 @@
   min-width: 0;
 }
 
+.flyer-content-with-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 24px;
+}
+
 .flyer-content-step .form-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -14,12 +21,22 @@
   min-width: 0;
 }
 
-.flyer-content-form > .content-section {
+.flyer-content-form > .content-section,
+.flyer-survey-section {
   padding: 32px;
   margin-top: 24px;
   background: #2a3447;
   border: 1px solid #3a4553;
   border-radius: 16px;
+}
+
+.flyer-survey-section > .section-title {
+  margin: 0 0 16px;
+}
+
+.flyer-survey-section > .form-group {
+  max-width: 400px;
+  margin-bottom: 20px;
 }
 
 .flyer-content-actions {
@@ -30,24 +47,35 @@
   margin-bottom: 24px;
 }
 
-.flyer-content-actions .flyer-content-hint {
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
 .flyer-content-hint {
   color: #cbd5e1;
   font-size: 14px;
 }
 
-.flyer-upload-preview {
+.flyer-content-preview {
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  background: #2a3447;
+  border: 1px solid #3a4553;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+
+.flyer-content-preview .flyer-content-hint {
+  margin: 12px 0 0;
+}
+
+.flyer-cover-image {
   display: block;
-  width: auto;
-  max-width: 100%;
-  max-height: 240px;
+  width: 100%;
+  max-height: 70vh;
   object-fit: contain;
-  margin-bottom: 24px;
   border-radius: 12px;
+}
+
+.flyer-content-with-preview .form-grid {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .flyer-wizard-header .step-label {
@@ -72,6 +100,14 @@
 }
 
 @media (max-width: 768px) {
+  .flyer-survey-section {
+    padding: 20px;
+  }
+
+  .flyer-content-with-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .flyer-content-step .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }

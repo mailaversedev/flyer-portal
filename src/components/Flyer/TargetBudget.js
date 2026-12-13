@@ -303,7 +303,13 @@ const TargetBudget = ({
   return (
     <div className="target-budget">
       <div className="budget-layout">
-        {/* Left Side - Budget Form */}
+        <FlyerPreview
+          coverPhoto={data?.coverPhoto}
+          history={history}
+          onHistorySelect={handleHistorySelect}
+          isFreeAttempt={isFreeAttempt}
+          t={t}
+        />
         <div className="budget-form">
           <h3 className="section-title">{t("targetBudget.title")}</h3>
 
@@ -620,14 +626,6 @@ const TargetBudget = ({
 
         </div>
 
-        {/* Right Side - Flyer Preview */}
-        <FlyerPreview
-          coverPhoto={data?.coverPhoto}
-          history={history}
-          onHistorySelect={handleHistorySelect}
-          isFreeAttempt={isFreeAttempt}
-          t={t}
-        />
       </div>
     </div>
   );

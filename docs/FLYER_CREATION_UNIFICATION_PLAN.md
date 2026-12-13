@@ -6,8 +6,10 @@ Status: the shared creation flow now covers Read, Scan, Survey and Event.
 
 1. **Create flyer:** Every chooser card offers FlyerGenie and Direct Upload.
    Both enter the same `FlyerContentStep` wrapper, which uses the unchanged
-   `Step1ContentPro`. Uploads show a preview, can be replaced, and bypass
-   generation billing. Survey questions and event details sit below the shared
+   `Step1ContentPro`. Uploaded and generated covers appear beside the editor
+   (above it on mobile), with image-source buttons hidden after selection or
+   generation. Direct uploads bypass generation billing. Survey questions have
+   their own editor and live question preview below the flyer editor. Event details sit below the shared
    editor; Scan keeps its website field and QR confirmation before Step 2.
 2. **Target & Budget:** Every type uses `TargetBudget`. Survey and Event publish
    here with no coupon step. Event keeps its organizer, access, reward and

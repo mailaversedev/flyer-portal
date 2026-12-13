@@ -118,6 +118,7 @@ const QueryCreation = () => {
         <FlyerCreationSteps step={step} />
         <div className="step-content">
           {step === 1 ? (
+            <>
             <FlyerContentStep
               ref={step1Ref}
               data={data}
@@ -139,8 +140,8 @@ const QueryCreation = () => {
                   resolution: data.resolution,
                   count: getFlyerGenerationTokenCost(data.resolution),
                 })}
-            >
-              <section className="content-section">
+            />
+              <section className="flyer-survey-section">
                 <h3 className="section-title">{t("creation.surveyQuestions")}</h3>
                 <div className="form-group">
                   <label className="form-label" htmlFor="survey-ad-category">{t("queryStep1.adCategory")}</label>
@@ -151,7 +152,7 @@ const QueryCreation = () => {
                 </div>
                 <Step2Survey data={data} onUpdate={updateData} />
               </section>
-            </FlyerContentStep>
+            </>
           ) : <TargetBudget data={data} onUpdate={updateData} isFreeAttempt={freeAttempt} />}
         </div>
         {loading && (

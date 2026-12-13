@@ -3,16 +3,16 @@
 }
 
 .budget-layout {
-  display: flex;
-  gap: 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 24px;
   max-width: 1400px;
   margin: 0 auto;
 }
 
-/* Left Side - Budget Form */
 .budget-form {
-  flex: 1;
-  max-width: 650px;
+  min-width: 0;
   background: #2a3447;
   border-radius: 12px;
   padding: 32px;
@@ -291,8 +291,7 @@
 
 /* Right Side - Flyer Preview */
 .flyer-preview {
-  flex: 1;
-  max-width: 600px;
+  min-width: 0;
 }
 
 .preview-container {
@@ -503,24 +502,17 @@
 
 /* Responsive Design */
 
-@media (max-width: 1200px) {
+@media (max-width: 768px) {
   .budget-layout {
-    flex-direction: column;
-    gap: 24px;
+    grid-template-columns: minmax(0, 1fr);
   }
-  
-  .budget-form,
-  .flyer-preview {
-    max-width: none;
-  }
-  
+
   .flyer-preview {
     max-width: 480px;
+    width: 100%;
     margin: 0 auto;
   }
-}
 
-@media (max-width: 768px) {
   .target-budget {
     padding: 16px;
   }

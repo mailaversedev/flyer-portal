@@ -25,7 +25,6 @@
   border-radius: 12px;
 }
 
-/* Keep preview beside targeting on desktop, including smaller laptop screens. */
 @media (min-width: 769px) {
   .event-details-layout.has-preview {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -34,19 +33,6 @@
   .event-details-preview {
     position: sticky;
     top: 24px;
-  }
-
-  .event-creation .budget-layout {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-
-  .event-creation .budget-form,
-  .event-creation .flyer-preview {
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: none;
-    margin: 0;
   }
 }
 

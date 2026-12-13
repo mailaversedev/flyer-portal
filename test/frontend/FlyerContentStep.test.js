@@ -39,6 +39,7 @@ test("upload mode retains copy but hides generation-only fields and accepts its 
   const { unmount } = render(<Editor
     editorRef={ref}
     uploadedFile={new File(["image"], "cover.png", { type: "image/png" })}
+    onUploadChange={jest.fn()}
     getValidationErrors={() => ({})}
   />);
   expect(screen.getByLabelText("leafletPro.copyLine")).toBeInTheDocument();
@@ -47,7 +48,10 @@ test("upload mode retains copy but hides generation-only fields and accepts its 
   act(() => expect(ref.current.validateRequiredFields()).toBe(true));
   expect(screen.getByText("cover.png")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "qrGeneration.upload" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  expect(screen.getByRole("complementary")).toContainElement(screen.getByAltText("flyerContent.preview"));
+  expect(screen.queryByRole("button", { name: "flyerPage.leafletSecondary" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "flyerPage.leafletPrimary" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "flyerContent.replaceImage" })).not.toBeInTheDocument();
   expect(screen.getByAltText("flyerContent.preview")).toHaveAttribute("src", "blob:cover");
   unmount();
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:cover");
@@ -63,14 +67,16 @@ test("tag Enter does not submit an enclosing event-style form", () => {
   expect(submit).not.toHaveBeenCalled();
 });
 
-test("a prepared cover does not add a Step 1 preview sidebar", () => {
-  const { container } = render(<FlyerContentStep
+test("a generated cover appears before the inputs and hides the upload action", () => {
+  render(<FlyerContentStep
     data={{ ...createCreativeDefaults(), coverPhoto: "https://example.com/cover.png" }}
     onUpdate={jest.fn()}
+    onUploadChange={jest.fn()}
   />);
-  expect(container.querySelector(".flyer-content-preview")).toBeNull();
-  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "qrGeneration.upload" })).not.toBeInTheDocument();
+  const preview = screen.getByRole("complementary");
+  expect(preview).toContainElement(screen.getByAltText("flyerContent.preview"));
+  expect(preview.compareDocumentPosition(screen.getByLabelText("leafletPro.copyLine")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "flyerPage.leafletSecondary" })).not.toBeInTheDocument();
   expect(screen.getByLabelText("leafletPro.prompts")).toBeInTheDocument();
 });
 

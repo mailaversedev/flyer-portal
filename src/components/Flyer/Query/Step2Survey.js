@@ -146,16 +146,16 @@ const Step2Survey = ({ data, onUpdate }) => {
   return (
     <div className="step2-survey">
       <div className="questions-layout">
-        {/* Left Side - Question Configuration */}
         <div className="questions-form">
-          <div className="questions-sidebar">
-            <h3 className="sidebar-title">{t("queryStep2.questionsList")}</h3>
+          <div className="questions-toolbar">
             <div className="questions-list">
               {questions.map((question) => {
                 const validation = getQuestionValidationStatus(question);
                 return (
                   <div key={question.id} className="question-item-container">
                     <button
+                      type="button"
+                      aria-pressed={currentQuestion.id === question.id}
                       className={`question-item ${selectedQuestion === question.id ? "active" : ""} ${!validation.isValid ? "invalid" : ""}`}
                       onClick={() => setSelectedQuestion(question.id)}
                     >
@@ -166,6 +166,7 @@ const Step2Survey = ({ data, onUpdate }) => {
                     </button>
                     {questions.length > 1 && (
                       <button
+                        type="button"
                         className="remove-question-btn"
                         onClick={() => removeQuestion(question.id)}
                         title={t("queryStep2.removeQuestion")}
@@ -176,8 +177,9 @@ const Step2Survey = ({ data, onUpdate }) => {
                   </div>
                 );
               })}
-              <button className="add-question-btn" onClick={addNewQuestion}>
-                <Plus size={20} />
+              <button type="button" className="add-question-btn" onClick={addNewQuestion}>
+                <Plus size={16} />
+                {t("queryStep2.addQuestion")}
               </button>
             </div>
           </div>
@@ -223,7 +225,7 @@ const Step2Survey = ({ data, onUpdate }) => {
                 />
               </div>
 
-              <div className="form-group">
+              {currentQuestion.type && <div className="form-group">
                 <label className="form-label">
                   {currentQuestion.type === "rating"
                     ? t("queryStep2.ratingScale")
@@ -328,7 +330,7 @@ const Step2Survey = ({ data, onUpdate }) => {
                     )}
                   </div>
                 )}
-              </div>
+              </div>}
 
               {/* Validation Messages */}
               {!currentValidation.isValid && (
@@ -344,14 +346,15 @@ const Step2Survey = ({ data, onUpdate }) => {
           </div>
         </div>
 
-        {/* Right Side - Preview */}
         <div className="preview-panel">
           <div className="preview-container">
             <h3 className="preview-title">{t("queryStep2.preview")}</h3>
-            <div className="preview-content">
+            {!currentQuestion.question.trim() || !currentQuestion.type ? (
+              <p className="survey-preview-empty">{t("queryStep2.previewEmpty")}</p>
+            ) : <div className="preview-content">
               <div className="preview-question">
                 <div className="question-number">
-                  {selectedQuestion}. {currentQuestion.question || t("queryStep2.previewFallback")}
+                  {currentQuestion.id}. {currentQuestion.question}
                 </div>
                 <div className="preview-answers">
                   {currentQuestion.type === "rating" ? (
@@ -398,7 +401,7 @@ const Step2Survey = ({ data, onUpdate }) => {
                   )}
                 </div>
               </div>
-            </div>
+            </div>}
           </div>
         </div>
       </div>
