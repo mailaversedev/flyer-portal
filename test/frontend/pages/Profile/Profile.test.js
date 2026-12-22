@@ -110,3 +110,51 @@ test("saves the merchant Google Place ID and review URL with the company profile
     );
   });
 });
+
+test("loads, edits, and saves merchant social links", async () => {
+  ApiService.getCompanyIndustries.mockResolvedValue({
+    success: true,
+    data: ["Retail"],
+  });
+  const { container } = await renderProfile({
+    id: "merchant-1",
+    name: "Test Merchant",
+    nature: "Retail",
+    instagramUrl: "https://www.instagram.com/oldshop/",
+    facebookUrl: "https://www.facebook.com/oldshop",
+  });
+
+  expect(screen.getByLabelText("Instagram")).toHaveValue(
+    "https://www.instagram.com/oldshop/",
+  );
+  expect(screen.getByLabelText("Facebook")).toHaveValue(
+    "https://www.facebook.com/oldshop",
+  );
+
+  fireEvent.change(screen.getByLabelText("Instagram"), {
+    target: { value: "https://www.instagram.com/newshop/" },
+  });
+  fireEvent.change(screen.getByLabelText("YouTube"), {
+    target: { value: "https://www.youtube.com/@newshop" },
+  });
+  fireEvent.change(screen.getByLabelText("Threads"), {
+    target: { value: "https://www.threads.net/@newshop" },
+  });
+  fireEvent.change(screen.getByLabelText("WhatsApp"), {
+    target: { value: "https://wa.me/85212345678" },
+  });
+
+  fireEvent.submit(container.querySelector("form"));
+
+  await waitFor(() => {
+    expect(ApiService.updateCompanyProfile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instagramUrl: "https://www.instagram.com/newshop/",
+        facebookUrl: "https://www.facebook.com/oldshop",
+        youtubeUrl: "https://www.youtube.com/@newshop",
+        threadsUrl: "https://www.threads.net/@newshop",
+        whatsappUrl: "https://wa.me/85212345678",
+      }),
+    );
+  });
+});

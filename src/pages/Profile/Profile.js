@@ -23,6 +23,11 @@ const Profile = () => {
   const [address, setAddress] = useState("");
   const [contact, setContact] = useState("");
   const [website, setWebsite] = useState("");
+  const [instagramUrl, setInstagramUrl] = useState("");
+  const [facebookUrl, setFacebookUrl] = useState("");
+  const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [threadsUrl, setThreadsUrl] = useState("");
+  const [whatsappUrl, setWhatsappUrl] = useState("");
   const [googlePlaceId, setGooglePlaceId] = useState("");
   const [googleReviewUrl, setGoogleReviewUrl] = useState("");
   const [introduction, setIntroduction] = useState("");
@@ -91,6 +96,11 @@ const Profile = () => {
         setAddress(parsedCompany.address || "");
         setContact(parsedCompany.contact || "");
         setWebsite(parsedCompany.website || "");
+        setInstagramUrl(parsedCompany.instagramUrl || "");
+        setFacebookUrl(parsedCompany.facebookUrl || "");
+        setYoutubeUrl(parsedCompany.youtubeUrl || "");
+        setThreadsUrl(parsedCompany.threadsUrl || "");
+        setWhatsappUrl(parsedCompany.whatsappUrl || "");
         setGooglePlaceId(parsedCompany.googlePlaceId || "");
         setGoogleReviewUrl(parsedCompany.googleReviewUrl || "");
         setIntroduction(parsedCompany.introduction || "");
@@ -201,6 +211,11 @@ const Profile = () => {
         contact: contact,
         icon: companyIconUrl,
         website: website.trim(),
+        instagramUrl: instagramUrl.trim(),
+        facebookUrl: facebookUrl.trim(),
+        youtubeUrl: youtubeUrl.trim(),
+        threadsUrl: threadsUrl.trim(),
+        whatsappUrl: whatsappUrl.trim(),
         introduction: introduction.trim(),
         coverPhotos: companyCoverPhotoUrls,
         googlePlaceId: googlePlaceId.trim(),
@@ -225,6 +240,11 @@ const Profile = () => {
           contact: contact,
           icon: companyIconUrl,
           website: website.trim(),
+          instagramUrl: response.data?.instagramUrl ?? instagramUrl.trim(),
+          facebookUrl: response.data?.facebookUrl ?? facebookUrl.trim(),
+          youtubeUrl: response.data?.youtubeUrl ?? youtubeUrl.trim(),
+          threadsUrl: response.data?.threadsUrl ?? threadsUrl.trim(),
+          whatsappUrl: response.data?.whatsappUrl ?? whatsappUrl.trim(),
           introduction: introduction.trim(),
           coverPhotos: companyCoverPhotoUrls,
           googlePlaceId: googlePlaceId.trim(),
@@ -239,6 +259,11 @@ const Profile = () => {
         setCurrentIcon(companyIconUrl);
         setCurrentCoverPhotos(companyCoverPhotoUrls);
         setCompanyCoverFiles([]);
+        setInstagramUrl(updatedCompany.instagramUrl);
+        setFacebookUrl(updatedCompany.facebookUrl);
+        setYoutubeUrl(updatedCompany.youtubeUrl);
+        setThreadsUrl(updatedCompany.threadsUrl);
+        setWhatsappUrl(updatedCompany.whatsappUrl);
         await applyLocale(locale);
         clearPendingLocale(locale);
 
@@ -469,6 +494,71 @@ const Profile = () => {
               value={website}
               onChange={(e) => setWebsite(e.target.value)}
               placeholder={t("profilePage.websitePlaceholder")}
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="instagramUrl">{t("profilePage.instagramUrl")}</label>
+            <input
+              type="url"
+              id="instagramUrl"
+              value={instagramUrl}
+              onChange={(e) => setInstagramUrl(e.target.value)}
+              maxLength={2048}
+              placeholder={t("profilePage.instagramUrlPlaceholder")}
+              autoComplete="url"
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="facebookUrl">{t("profilePage.facebookUrl")}</label>
+            <input
+              type="url"
+              id="facebookUrl"
+              value={facebookUrl}
+              onChange={(e) => setFacebookUrl(e.target.value)}
+              maxLength={2048}
+              placeholder={t("profilePage.facebookUrlPlaceholder")}
+              autoComplete="url"
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="youtubeUrl">{t("profilePage.youtubeUrl")}</label>
+            <input
+              type="url"
+              id="youtubeUrl"
+              value={youtubeUrl}
+              onChange={(e) => setYoutubeUrl(e.target.value)}
+              maxLength={2048}
+              placeholder={t("profilePage.youtubeUrlPlaceholder")}
+              autoComplete="url"
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="threadsUrl">{t("profilePage.threadsUrl")}</label>
+            <input
+              type="url"
+              id="threadsUrl"
+              value={threadsUrl}
+              onChange={(e) => setThreadsUrl(e.target.value)}
+              maxLength={2048}
+              placeholder={t("profilePage.threadsUrlPlaceholder")}
+              autoComplete="url"
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="whatsappUrl">{t("profilePage.whatsappUrl")}</label>
+            <input
+              type="url"
+              id="whatsappUrl"
+              value={whatsappUrl}
+              onChange={(e) => setWhatsappUrl(e.target.value)}
+              maxLength={2048}
+              placeholder={t("profilePage.whatsappUrlPlaceholder")}
+              autoComplete="url"
             />
           </div>
 

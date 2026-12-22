@@ -58,6 +58,16 @@ module.exports = function createCompanyRouter(context) {
               ? company.introduction
               : null,
           website: typeof company.website === "string" ? company.website : null,
+          instagramUrl:
+            typeof company.instagramUrl === "string" ? company.instagramUrl : "",
+          facebookUrl:
+            typeof company.facebookUrl === "string" ? company.facebookUrl : "",
+          youtubeUrl:
+            typeof company.youtubeUrl === "string" ? company.youtubeUrl : "",
+          threadsUrl:
+            typeof company.threadsUrl === "string" ? company.threadsUrl : "",
+          whatsappUrl:
+            typeof company.whatsappUrl === "string" ? company.whatsappUrl : "",
           createdAt: company.createdAt || null,
           updatedAt: company.updatedAt || null,
           isActive:

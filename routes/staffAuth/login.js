@@ -79,6 +79,26 @@ module.exports = function createLoginRouter(context) {
               typeof companyData.website === "string"
                 ? companyData.website
                 : null,
+            instagramUrl:
+              typeof companyData.instagramUrl === "string"
+                ? companyData.instagramUrl
+                : "",
+            facebookUrl:
+              typeof companyData.facebookUrl === "string"
+                ? companyData.facebookUrl
+                : "",
+            youtubeUrl:
+              typeof companyData.youtubeUrl === "string"
+                ? companyData.youtubeUrl
+                : "",
+            threadsUrl:
+              typeof companyData.threadsUrl === "string"
+                ? companyData.threadsUrl
+                : "",
+            whatsappUrl:
+              typeof companyData.whatsappUrl === "string"
+                ? companyData.whatsappUrl
+                : "",
             isActive: companyData.isActive,
           };
 

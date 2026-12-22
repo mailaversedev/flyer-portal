@@ -1,5 +1,6 @@
 const express = require("express");
 const { normalizeGoogleBusinessLinks } = require("../../services/googleBusinessLinks");
+const { normalizeSocialLinks } = require("../../services/socialLinks");
 
 module.exports = function createCompanyRouter(context) {
   const { db, authenticateToken } = context;
@@ -22,6 +23,11 @@ module.exports = function createCompanyRouter(context) {
         website,
         googlePlaceId,
         googleReviewUrl,
+        instagramUrl,
+        facebookUrl,
+        youtubeUrl,
+        threadsUrl,
+        whatsappUrl,
       } = req.body;
 
       const staffDoc = await db.collection("staffs").doc(userId).get();
@@ -108,6 +114,21 @@ module.exports = function createCompanyRouter(context) {
       if (website !== undefined) {
         updateData.website = website;
       }
+
+      const { normalized: socialUpdates, invalidLabels } = normalizeSocialLinks({
+        instagramUrl,
+        facebookUrl,
+        youtubeUrl,
+        threadsUrl,
+        whatsappUrl,
+      });
+      if (invalidLabels.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: `Enter a valid ${invalidLabels.join(", ")} link`,
+        });
+      }
+      Object.assign(updateData, socialUpdates);
 
       await companyRef.update(updateData);
 
