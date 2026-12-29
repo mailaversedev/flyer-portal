@@ -3,11 +3,24 @@ const express = require("express");
 const PAGE_SIZE = 10;
 const CURRENCY_CODES = new Set(Intl.supportedValuesOf("currency"));
 
+const DECIMAL_AMOUNT_RE = /^\d{1,12}(?:\.\d{1,4})?$/;
+
+const toMicroUnits = (amountStr) => {
+  const [whole, frac = ""] = amountStr.split(".");
+  return BigInt(whole) * 10000n + BigInt(frac.padEnd(4, "0"));
+};
+
 const validateProduct = (body) => {
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const currency =
     typeof body.currency === "string" ? body.currency.trim().toUpperCase() : "";
   const price = typeof body.price === "string" ? body.price.trim() : "";
+  const rawDiscountedPrice =
+    body.discountedPrice === null || body.discountedPrice === undefined
+      ? ""
+      : typeof body.discountedPrice === "string"
+        ? body.discountedPrice.trim()
+        : String(body.discountedPrice).trim();
   const url = typeof body.url === "string" ? body.url.trim() : "";
   const image = typeof body.image === "string" ? body.image.trim() : "";
   const description =
@@ -19,8 +32,22 @@ const validateProduct = (body) => {
   if (!CURRENCY_CODES.has(currency)) {
     return { error: "Currency must be a supported ISO 4217 currency code." };
   }
-  if (!/^\d{1,12}(?:\.\d{1,4})?$/.test(price)) {
+  if (!DECIMAL_AMOUNT_RE.test(price)) {
     return { error: "Price must be a non-negative amount with up to four decimal places." };
+  }
+  let discountedPrice = null;
+  if (rawDiscountedPrice !== "") {
+    if (!DECIMAL_AMOUNT_RE.test(rawDiscountedPrice)) {
+      return {
+        error: "Discounted price must be a non-negative amount with up to four decimal places.",
+      };
+    }
+    if (toMicroUnits(rawDiscountedPrice) > toMicroUnits(price)) {
+      return {
+        error: "Discounted price cannot be greater than the original price.",
+      };
+    }
+    discountedPrice = rawDiscountedPrice;
   }
   if (typeof body.active !== "boolean") {
     return { error: "Product status must be active or inactive." };
@@ -37,7 +64,7 @@ const validateProduct = (body) => {
       return false;
     }
   };
-  if (url.length > 2048 || !isHttpUrl(url)) {
+  if (url && (url.length > 2048 || !isHttpUrl(url))) {
     return { error: "Product URL must be a valid HTTP or HTTPS URL." };
   }
   if (image.length > 2048 || !isHttpUrl(image)) {
@@ -49,6 +76,7 @@ const validateProduct = (body) => {
       name,
       currency,
       price,
+      discountedPrice,
       active: body.active,
       url,
       image,
@@ -60,9 +88,13 @@ const validateProduct = (body) => {
 module.exports = function createProductsRouter({ db, authenticateToken }) {
   const router = express.Router();
 
-  const getProductsRef = async (userId) => {
+  const getCompanyId = async (userId) => {
     const staffDoc = await db.collection("staffs").doc(userId).get();
-    const companyId = staffDoc.exists ? staffDoc.data()?.companyId : null;
+    return staffDoc.exists ? staffDoc.data()?.companyId || null : null;
+  };
+
+  const getProductsRef = async (userId) => {
+    const companyId = await getCompanyId(userId);
     if (!companyId) return null;
     return db.collection("companies").doc(companyId).collection("products");
   };
@@ -213,6 +245,66 @@ module.exports = function createProductsRouter({ db, authenticateToken }) {
       return res.status(500).json({
         success: false,
         message: "Failed to update product.",
+      });
+    }
+  });
+
+  // Read-only paid product orders lookup for merchant cross-checking of managed QR redemption IDs
+  router.get("/product-orders", authenticateToken, async (req, res) => {
+    try {
+      const companyId = await getCompanyId(req.user?.userId);
+      if (!companyId) {
+        return res.status(404).json({
+          success: false,
+          message: "No company is associated with this staff account.",
+        });
+      }
+
+      const q = typeof req.query.q === "string" ? req.query.q.trim().toUpperCase() : "";
+      const flyerId = typeof req.query.flyerId === "string" ? req.query.flyerId.trim() : "";
+
+      const snapshot = await db
+        .collection("productOrders")
+        .where("companyId", "==", companyId)
+        .get();
+
+      const orders = snapshot.docs
+        .map((doc) => ({ orderId: doc.id, ...doc.data() }))
+        .filter((order) => order.status === "PAID")
+        .filter((order) => !flyerId || order.flyerId === flyerId)
+        .filter(
+          (order) =>
+            !q ||
+            `${order.redemptionCode || ""}`.toUpperCase().includes(q) ||
+            `${order.orderId || ""}`.toUpperCase().includes(q),
+        )
+        .sort((a, b) =>
+          `${b.paidAt || b.createdAt || ""}`.localeCompare(`${a.paidAt || a.createdAt || ""}`),
+        )
+        .map((order) => ({
+          orderId: order.orderId,
+          redemptionCode: order.redemptionCode || "",
+          flyerId: order.flyerId || "",
+          flyerHeader: order.flyerHeader || "",
+          productName: order.productSnapshot?.name || "",
+          productImage: order.productSnapshot?.image || "",
+          amount: order.amount,
+          currency: order.currency || "HKD",
+          quantity: order.quantity || 1,
+          status: order.status,
+          paidAt: order.paidAt || null,
+          createdAt: order.createdAt || null,
+        }));
+
+      return res.status(200).json({
+        success: true,
+        data: orders,
+      });
+    } catch (error) {
+      console.error("Error listing company product orders:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to load product orders.",
       });
     }
   });

@@ -10,6 +10,8 @@ import TargetBudget from "../../../components/Flyer/TargetBudget";
 import CreditRequestModal from "../../Wallet/CreditRequestModal";
 import { validateTargetBudgetStep } from "../../../utils/FlyerValidationUtil";
 import CouponBuilder from "../../../components/Flyer/CouponBuilder";
+import AttachmentTypeStep from "../../../components/Flyer/AttachmentTypeStep";
+import ProductAttachmentBuilder from "../../../components/Flyer/ProductAttachmentBuilder";
 import { uploadFlyerCoupons } from "../../../utils/FlyerCouponUpload";
 import ApiService from "../../../services/ApiService";
 import useFlyerGenerationWallet from "../../../hooks/useFlyerGenerationWallet";
@@ -264,6 +266,7 @@ const LeafletCreation = () => {
   const isSuperAdminUser = isSuperAdmin();
   const location = useLocation();
   const [currentStep, setCurrentStep] = useState(1);
+  const [attachmentChoice, setAttachmentChoice] = useState(null);
   const [leafletData, setLeafletData] = useState(DEFAULT_LEAFLET_DATA);
   const [loading, setLoading] = useState("");
   const [isFetching, setIsFetching] = useState(isEditMode);
@@ -291,6 +294,7 @@ const LeafletCreation = () => {
     setLeafletData(DEFAULT_LEAFLET_DATA);
     setGeneratedHistory([]);
     setIsFreeAttempt(false);
+    setAttachmentChoice(null);
     closeCreditRequest();
     setCurrentStep(1);
   }, [isEditMode, location.key, location.state, closeCreditRequest]);
@@ -446,19 +450,48 @@ const LeafletCreation = () => {
     navigate(isEditMode ? "/dashboard" : "/flyer");
   };
 
-  const handleCreate = async (includeCoupons) => {
+  const handleCreate = async (mode) => {
+    const resolvedMode =
+      mode === "coupon" || mode === "product" || mode === "none"
+        ? mode
+        : mode === false
+          ? "none"
+          : attachmentChoice || "none";
+
     const validation = validateTargetBudgetStep({ data: leafletData, t });
     if (!validation.isValid) {
       toast.error(`${t("targetBudget.completeRequiredFields")} ${validation.missingFields.join(", ")}`);
       return;
     }
+
+    let products = [];
+    if (resolvedMode === "product") {
+      const selected = Array.isArray(leafletData.products) ? leafletData.products[0] : null;
+      const quantity = Number(selected?.quantity);
+      if (!selected?.sourceProductId) {
+        toast.error(t("flyerAttachment.productRequired"));
+        return;
+      }
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        toast.error(t("flyerAttachment.quantityRequired"));
+        return;
+      }
+      products = [
+        {
+          sourceProductId: selected.sourceProductId,
+          quantity,
+          termsConditions: (selected.termsConditions || "").trim(),
+        },
+      ];
+    }
+
     try {
       setLoading(t("leafletCreation.creatingWait"));
 
       const uploadedFileUrls = await ApiService.uploadFilesFromData({
         coverPhoto: leafletData.coverPhoto,
       });
-      const coupons = includeCoupons ? await uploadFlyerCoupons(leafletData, t) : [];
+      const coupons = resolvedMode === "coupon" ? await uploadFlyerCoupons(leafletData, t) : [];
 
       const { companyId, ...remainingData } = withoutCreativeFiles(leafletData);
 
@@ -467,8 +500,10 @@ const LeafletCreation = () => {
         scheduledAt: leafletData.scheduledAt || leafletData.targetBudget?.scheduledAt || null,
         companyId: companyId || undefined,
         tags: Array.isArray(leafletData.tags) ? leafletData.tags : [],
+        attachmentType: resolvedMode,
         coupons,
         coupon: coupons[0] || {},
+        products,
         coverPhoto: uploadedFileUrls.coverPhoto || leafletData.coverPhoto,
       };
 
@@ -536,7 +571,13 @@ const LeafletCreation = () => {
   return (
     <div className="flyer-creation">
       <div className="creation-container">
-        {!isEditMode && <FlyerCreationSteps step={currentStep} withCoupons />}
+        {!isEditMode && (
+          <FlyerCreationSteps
+            step={currentStep}
+            withAttachmentChoice
+            attachmentChoice={attachmentChoice}
+          />
+        )}
 
         <div className="step-content">
           {isFetching ? (
@@ -610,7 +651,29 @@ const LeafletCreation = () => {
               )}
 
               {currentStep === 3 && (
+                <AttachmentTypeStep
+                  busy={Boolean(loading)}
+                  onSelectCoupon={() => {
+                    setAttachmentChoice("coupon");
+                    setCurrentStep(4);
+                  }}
+                  onSelectProduct={() => {
+                    setAttachmentChoice("product");
+                    setCurrentStep(4);
+                  }}
+                  onSelectNothing={() => {
+                    setAttachmentChoice("none");
+                    handleCreate("none");
+                  }}
+                />
+              )}
+
+              {currentStep === 4 && attachmentChoice === "coupon" && (
                 <CouponBuilder data={leafletData} onUpdate={updateLeafletData} multiple={process.env.REACT_APP_ENABLE_MULTI_COUPONS !== "false"} />
+              )}
+
+              {currentStep === 4 && attachmentChoice === "product" && (
+                <ProductAttachmentBuilder data={leafletData} onUpdate={updateLeafletData} />
               )}
             </>
           )}
@@ -646,8 +709,12 @@ const LeafletCreation = () => {
         </div>
         ) : (
           <FlyerCreationActions
-            step={currentStep} withCoupons busy={Boolean(loading) || isFetching}
-            onBack={handleBack} onNext={handleNext} onPublish={handleCreate}
+            step={currentStep}
+            withAttachmentChoice
+            busy={Boolean(loading) || isFetching}
+            onBack={handleBack}
+            onNext={handleNext}
+            onPublish={() => handleCreate(attachmentChoice || "none")}
             nextDisabled={!uploadedFile && !leafletData.coverPhoto && !isSuperAdminUser && Boolean(walletSummary) && !canGenerate}
           />
         )}

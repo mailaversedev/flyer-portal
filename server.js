@@ -37,6 +37,7 @@ const kpayWebhookRoutes = require("./routes/payment/kpayWebhookRoutes");
 const lotteryRoutes = require("./routes/lottery");
 const internalRoutes = require("./routes/internal");
 const couponRoutes = require("./routes/coupon");
+const productOrderRoutes = require("./routes/productOrders");
 const metadataRoutes = require("./routes/metadata");
 const adminRoutes = require("./routes/admin/index");
 const voucherRoutes = require("./routes/voucher");
@@ -65,6 +66,7 @@ app.use("/api/lottery", lotteryRoutes); // /api/lottery
 app.use("/api", metadataRoutes); // /api/industries
 app.use("/api", voucherRoutes.router); // /api/vouchers
 app.use("/api/payment/kpay", kpayWebhookRoutes); // KPay signed webhook; intentionally unauthenticated
+app.use("/api/product-orders", productOrderRoutes); // Consumer KPay product orders (public return bridge + authenticated endpoints)
 
 // Protected Routes
 app.use("/api/admin", adminRoutes);

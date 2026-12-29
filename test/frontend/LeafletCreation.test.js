@@ -31,6 +31,20 @@ jest.mock("../../src/components/Flyer/CouponBuilder", () => ({ onUpdate }) => (
     <button onClick={() => onUpdate({ coupons: [{ couponType: "percentage", discountValue: "20" }] })}>draft coupon</button>
   </div>
 ));
+jest.mock("../../src/components/Flyer/ProductAttachmentBuilder", () => ({ onUpdate }) => (
+  <div>
+    product builder
+    <button
+      onClick={() =>
+        onUpdate({
+          products: [{ sourceProductId: "prod-1", quantity: "15", termsConditions: "Show QR" }],
+        })
+      }
+    >
+      draft product
+    </button>
+  </div>
+));
 jest.mock("../../src/pages/Wallet/CreditRequestModal", () => () => <div>credit request</div>);
 
 beforeEach(() => {
@@ -74,14 +88,47 @@ test("Read still uses shared Pro defaults and proceeds through targeting and cou
     aspectRatio: "4:5", resolution: "2K", header: "Read title", adContent: "Read content",
   }), expect.any(Object));
   fireEvent.click(screen.getByRole("button", { name: "no reward" }));
-  fireEvent.click(screen.getByRole("button", { name: "creation.proceedToCoupon" }));
+  fireEvent.click(screen.getByRole("button", { name: "creation.next" }));
+  fireEvent.click(screen.getByRole("button", { name: /flyerAttachment\.withCouponTitle/ }));
   expect(screen.getByText("coupon builder")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "draft coupon" }));
   fireEvent.click(screen.getByRole("button", { name: "flyerContent.publish" }));
   await screen.findByText("flyer list");
   expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({
     type: "leaflet",
-    data: expect.objectContaining({ coupons: [{ couponType: "percentage", discountValue: "20" }] }),
+    data: expect.objectContaining({
+      attachmentType: "coupon",
+      coupons: [{ couponType: "percentage", discountValue: "20" }],
+      products: [],
+    }),
+  }));
+});
+
+test("Read direct upload supports selecting Products/Packages attachment", async () => {
+  const file = new File(["image"], "read.png", { type: "image/png" });
+  ApiService.uploadFilesFromData.mockResolvedValueOnce({ coverPhoto: "https://example.com/uploaded-read.png" });
+  renderFlow({
+    pathname: "/flyer/create/leaflet",
+    state: { uploadedFile: file },
+  });
+  fireEvent.change(screen.getByLabelText("leafletPro.copyLine"), { target: { value: "Read title" } });
+  fireEvent.change(screen.getByLabelText("leafletPro.adContent"), { target: { value: "Read content" } });
+  fireEvent.click(screen.getByRole("button", { name: "creation.next" }));
+  await screen.findByText("budget: https://example.com/uploaded-read.png");
+  fireEvent.click(screen.getByRole("button", { name: "no reward" }));
+  fireEvent.click(screen.getByRole("button", { name: "creation.next" }));
+  fireEvent.click(screen.getByRole("button", { name: /flyerAttachment\.withProductTitle/ }));
+  expect(screen.getByText("product builder")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "draft product" }));
+  fireEvent.click(screen.getByRole("button", { name: "flyerContent.publish" }));
+  await screen.findByText("flyer list");
+  expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({
+    type: "leaflet",
+    data: expect.objectContaining({
+      attachmentType: "product",
+      coupons: [],
+      products: [{ sourceProductId: "prod-1", quantity: 15, termsConditions: "Show QR" }],
+    }),
   }));
 });
 
@@ -101,16 +148,23 @@ test("Read direct upload starts at content and Publish without coupon discards t
   expect(ApiService.generateLeaflet).not.toHaveBeenCalled();
   expect(ApiService.consumeLeafletTokens).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "no reward" }));
-  fireEvent.click(screen.getByRole("button", { name: "creation.proceedToCoupon" }));
+  fireEvent.click(screen.getByRole("button", { name: "creation.next" }));
+  fireEvent.click(screen.getByRole("button", { name: /flyerAttachment\.withCouponTitle/ }));
   fireEvent.click(screen.getByRole("button", { name: "draft coupon" }));
   fireEvent.click(screen.getByRole("button", { name: "creation.back" }));
-  fireEvent.click(screen.getByRole("button", { name: "creation.noCoupon" }));
+  fireEvent.click(screen.getByRole("button", { name: /flyerAttachment\.nothingTitle/ }));
   await screen.findByText("flyer list");
   expect(ApiService.uploadFilesFromData).toHaveBeenCalledWith({ coverPhoto: file });
   expect(ApiService.uploadFilesFromData).not.toHaveBeenCalledWith(expect.objectContaining({ couponFile: expect.anything() }));
   expect(ApiService.createFlyer).toHaveBeenCalledWith(expect.objectContaining({
     type: "leaflet",
-    data: expect.objectContaining({ coverPhoto: "https://example.com/uploaded-read.png", coupons: [], coupon: {} }),
+    data: expect.objectContaining({
+      attachmentType: "none",
+      coverPhoto: "https://example.com/uploaded-read.png",
+      coupons: [],
+      coupon: {},
+      products: [],
+    }),
   }));
 });
 

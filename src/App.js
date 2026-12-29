@@ -16,6 +16,7 @@ import EventEdit from "./pages/Flyer/FlyerCreation/EventEdit";
 import StaffLogin from "./pages/Login/StaffLogin";
 import Profile from "./pages/Profile/Profile";
 import MerchantProducts, { MerchantProductForm } from "./pages/Profile/MerchantProducts";
+import MerchantProductOrders from "./pages/Profile/MerchantProductOrders";
 import PlatformAdmin from "./pages/PlatformAdmin/PlatformAdmin";
 import PlatformAdminUsersPage from "./pages/PlatformAdmin/PlatformAdminUsersPage";
 import PlatformAdminCompaniesPage from "./pages/PlatformAdmin/PlatformAdminCompaniesPage";
@@ -169,6 +170,7 @@ function App() {
                     <Route path="/profile/products" element={<MerchantProducts />} />
                     <Route path="/profile/products/new" element={<MerchantProductForm />} />
                     <Route path="/profile/products/:productId/edit" element={<MerchantProductForm />} />
+                    <Route path="/profile/orders" element={<MerchantProductOrders />} />
                   </Routes>
                 </Layout>
               </ProtectedRoute>

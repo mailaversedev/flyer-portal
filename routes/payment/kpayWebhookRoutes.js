@@ -3,6 +3,10 @@ const express = require("express");
 const { TOKEN_BUNDLES } = require("../../config/billingConfig");
 const { createCompanyWalletTransaction, ensureCompanyWalletInTransaction } = require("../../services/companyWalletService");
 const { getKPayConfig, verifyWebhook } = require("../../services/kpayService");
+const {
+  KPAY_PRODUCT_PURCHASE_PURPOSE,
+  finalizeProductOrderPaidInTransaction,
+} = require("../../services/productOrderService");
 const { db } = require("./helpers");
 const { paymentLockId } = require("./kpayPaymentLock");
 
@@ -122,6 +126,18 @@ const processVerifiedPayment = async (payload, source = "webhook") => {
           failureReason: null,
           kpayCallback: callbackData,
           updatedAt: timestamp,
+        });
+        return;
+      }
+      if (purpose === KPAY_PRODUCT_PURCHASE_PURPOSE) {
+        await finalizeProductOrderPaidInTransaction({
+          db,
+          transaction,
+          paymentRef,
+          payment,
+          managedOrderNo,
+          callbackData,
+          timestamp,
         });
         return;
       }

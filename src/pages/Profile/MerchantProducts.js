@@ -11,6 +11,7 @@ const EMPTY_PRODUCT = {
   name: "",
   currency: "HKD",
   price: "",
+  discountedPrice: "",
   active: true,
   url: "",
   image: "",
@@ -87,7 +88,20 @@ const MerchantProducts = () => {
               <img src={product.image} alt="" />
               <div className="merchant-product-summary">
                 <strong>{product.name}</strong>
-                <span>{product.currency} {product.price}</span>
+                <span>
+                  {product.discountedPrice ? (
+                    <>
+                      <del style={{ opacity: 0.6, marginRight: 6 }}>
+                        {product.currency} {product.price}
+                      </del>
+                      <strong>
+                        {product.currency} {product.discountedPrice}
+                      </strong>
+                    </>
+                  ) : (
+                    `${product.currency} ${product.price}`
+                  )}
+                </span>
                 {product.description && <small>{product.description}</small>}
               </div>
               <span className={`merchant-product-status ${product.active ? "is-active" : "is-inactive"}`}>
@@ -143,6 +157,10 @@ export const MerchantProductForm = () => {
             name: product.name || "",
             currency: product.currency || "HKD",
             price: String(product.price ?? ""),
+            discountedPrice:
+              product.discountedPrice !== null && product.discountedPrice !== undefined
+                ? String(product.discountedPrice)
+                : "",
             active: product.active === true,
             url: product.url || "",
             image: product.image || "",
@@ -192,6 +210,7 @@ export const MerchantProductForm = () => {
         name: form.name.trim(),
         currency: form.currency.trim().toUpperCase(),
         price: form.price.trim(),
+        discountedPrice: form.discountedPrice.trim() || null,
         url: form.url.trim(),
         image,
         description: form.description.trim(),
@@ -273,10 +292,25 @@ export const MerchantProductForm = () => {
             />
           </div>
           <div className="form-group">
+            <label htmlFor="productDiscountedPrice">
+              {t("profilePage.productDiscountedPrice")}
+            </label>
+            <input
+              id="productDiscountedPrice"
+              inputMode="decimal"
+              min="0"
+              type="number"
+              step="any"
+              value={form.discountedPrice}
+              onChange={(event) =>
+                setForm({ ...form, discountedPrice: event.target.value })
+              }
+            />
+          </div>
+          <div className="form-group">
             <label htmlFor="productUrl">{t("profilePage.productUrl")}</label>
             <input
               id="productUrl"
-              required
               type="url"
               value={form.url}
               onChange={(event) => setForm({ ...form, url: event.target.value })}

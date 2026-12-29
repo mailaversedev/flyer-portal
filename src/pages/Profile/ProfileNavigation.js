@@ -9,6 +9,7 @@ const ProfileNavigation = () => {
     <nav className="profile-navigation" aria-label={t("profilePage.navigation")}>
       <NavLink end to="/profile">{t("profilePage.title")}</NavLink>
       <NavLink to="/profile/products">{t("profilePage.productsTitle")}</NavLink>
+      <NavLink to="/profile/orders">{t("profilePage.ordersTitle")}</NavLink>
     </nav>
   );
 };

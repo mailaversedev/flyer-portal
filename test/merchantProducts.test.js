@@ -185,3 +185,39 @@ test("merchant product CRUD is company-scoped and validates public fields", asyn
   });
   assert.equal(unassociated.status, 404);
 });
+
+test("merchant product supports optional discountedPrice and optional url", async (t) => {
+  const request = await withRouter(t);
+
+  const createNoUrl = await request("/api/auth/staff/products", {
+    method: "POST",
+    body: JSON.stringify({
+      ...validProduct,
+      url: "",
+      discountedPrice: "20.00",
+    }),
+  });
+  assert.equal(createNoUrl.status, 201);
+  const created = (await createNoUrl.json()).data;
+  assert.equal(created.url, "");
+  assert.equal(created.discountedPrice, "20.00");
+
+  const invalidDiscount = await request("/api/auth/staff/products", {
+    method: "POST",
+    body: JSON.stringify({
+      ...validProduct,
+      price: "28.50",
+      discountedPrice: "30.00",
+    }),
+  });
+  assert.equal(invalidDiscount.status, 400);
+
+  const invalidUrl = await request("/api/auth/staff/products", {
+    method: "POST",
+    body: JSON.stringify({
+      ...validProduct,
+      url: "not-a-url",
+    }),
+  });
+  assert.equal(invalidUrl.status, 400);
+});

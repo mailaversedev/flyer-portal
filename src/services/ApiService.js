@@ -244,6 +244,11 @@ class ApiService {
     return this.makeRequest(`/api/auth/staff/products/${encodeURIComponent(productId)}`);
   }
 
+  static async getMerchantProductOrders(search = "") {
+    const query = search ? `?q=${encodeURIComponent(search)}` : "";
+    return this.makeRequest(`/api/auth/staff/product-orders${query}`);
+  }
+
   static async createMerchantProduct(product) {
     return this.makeRequest("/api/auth/staff/products", {
       method: "POST",

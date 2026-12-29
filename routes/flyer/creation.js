@@ -13,6 +13,7 @@ const { getJetsoScanUrl, JETSO_SCAN_POLICY } = require("../../services/jetsoScan
 const { scheduleFlyerJob } = require("../../services/flyerJobService");
 const { syncCompanyCouponLibraryEntry } = require("../../services/companyCouponLibrary");
 const { prepareFlyerCoupons } = require("../../services/flyerCoupons");
+const { prepareFlyerProducts } = require("../../services/flyerProducts");
 const {
   createCompanyWalletIfMissing,
   createCompanyWalletTransaction,
@@ -269,6 +270,12 @@ module.exports = function createCreationRouter(context) {
 
       try {
         data = prepareFlyerCoupons(data || {}, type);
+        data = await prepareFlyerProducts({
+          db,
+          data,
+          type,
+          companyId: req.user?.companyId || data?.companyId || null,
+        });
       } catch (error) {
         return res.status(400).json({ success: false, message: error.message });
       }
@@ -636,6 +643,13 @@ module.exports = function createCreationRouter(context) {
         if (Object.hasOwn(data, "coupon") || Object.hasOwn(data, "coupons")) {
           throw new Error("__COUPONS_LOCKED__");
         }
+        if (
+          Object.hasOwn(data, "product") ||
+          Object.hasOwn(data, "products") ||
+          Object.hasOwn(data, "attachmentType")
+        ) {
+          throw new Error("__PRODUCTS_LOCKED__");
+        }
 
         if (
           !isSuperAdmin &&
@@ -776,6 +790,9 @@ module.exports = function createCreationRouter(context) {
       }
       if (error.message === "__COUPONS_LOCKED__") {
         return res.status(400).json({ success: false, message: "Coupons cannot be changed after publication" });
+      }
+      if (error.message === "__PRODUCTS_LOCKED__") {
+        return res.status(400).json({ success: false, message: "Products cannot be changed after publication" });
       }
       if (error.message === "__FLYER_NOT_FOUND__") {
         return res.status(404).json({
