@@ -9,9 +9,11 @@ export function FlyerCreationSteps({ step, withCoupons = false, withAttachmentCh
   if (withAttachmentChoice) {
     labels.push(t("flyerAttachment.stepChoice"));
     labels.push(
-      attachmentChoice === "product"
+      step === 4 && attachmentChoice === "product"
         ? t("flyerAttachment.stepProduct")
-        : t("flyerContent.optionalCoupon"),
+        : step === 4 && attachmentChoice === "coupon"
+          ? t("flyerAttachment.stepCoupon")
+          : t("flyerAttachment.stepBuilderOptional"),
     );
   } else if (withCoupons) {
     labels.push(t("flyerContent.optionalCoupon"));

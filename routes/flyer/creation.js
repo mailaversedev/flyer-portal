@@ -268,13 +268,18 @@ module.exports = function createCreationRouter(context) {
         return res.status(400).json({ success: false, message: "Use the event creation endpoint" });
       }
 
+      const isSuperAdmin = req.user?.role === "super-admin";
+      const resolvedCompanyId = isSuperAdmin
+        ? `${req.body?.companyId || data?.companyId || req.user?.companyId || ""}`.trim() || null
+        : req.user?.companyId || null;
+
       try {
         data = prepareFlyerCoupons(data || {}, type);
         data = await prepareFlyerProducts({
           db,
           data,
           type,
-          companyId: req.user?.companyId || data?.companyId || null,
+          companyId: resolvedCompanyId,
         });
       } catch (error) {
         return res.status(400).json({ success: false, message: error.message });
@@ -291,7 +296,6 @@ module.exports = function createCreationRouter(context) {
         });
       }
 
-      const isSuperAdmin = req.user?.role === "super-admin";
       const noReward = isSuperAdmin && Boolean(data?.targetBudget?.noReward);
       const rawScheduledAt =
         data?.scheduledAt || data?.targetBudget?.scheduledAt || null;
@@ -342,7 +346,7 @@ module.exports = function createCreationRouter(context) {
           flyerData.targetBudget.propertyEstate = "";
         }
       }
-      flyerData.companyId = req.user.companyId || null;
+      flyerData.companyId = resolvedCompanyId;
 
       try {
         if (isSuperAdmin) {

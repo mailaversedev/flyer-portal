@@ -88,20 +88,31 @@ const validateProduct = (body) => {
 module.exports = function createProductsRouter({ db, authenticateToken }) {
   const router = express.Router();
 
-  const getCompanyId = async (userId) => {
+  const getCompanyId = async (req) => {
+    if (req.user?.role === "super-admin") {
+      const requested =
+        typeof req.query?.companyId === "string"
+          ? req.query.companyId.trim()
+          : typeof req.body?.companyId === "string"
+            ? req.body.companyId.trim()
+            : "";
+      if (requested) return requested;
+    }
+    const userId = req.user?.userId;
+    if (!userId) return null;
     const staffDoc = await db.collection("staffs").doc(userId).get();
     return staffDoc.exists ? staffDoc.data()?.companyId || null : null;
   };
 
-  const getProductsRef = async (userId) => {
-    const companyId = await getCompanyId(userId);
+  const getProductsRef = async (req) => {
+    const companyId = await getCompanyId(req);
     if (!companyId) return null;
     return db.collection("companies").doc(companyId).collection("products");
   };
 
   router.get("/products", authenticateToken, async (req, res) => {
     try {
-      const productsRef = await getProductsRef(req.user?.userId);
+      const productsRef = await getProductsRef(req);
       if (!productsRef) {
         return res.status(404).json({
           success: false,
@@ -142,7 +153,7 @@ module.exports = function createProductsRouter({ db, authenticateToken }) {
 
   router.get("/products/:productId", authenticateToken, async (req, res) => {
     try {
-      const productsRef = await getProductsRef(req.user?.userId);
+      const productsRef = await getProductsRef(req);
       if (!productsRef) {
         return res.status(404).json({
           success: false,
@@ -167,7 +178,7 @@ module.exports = function createProductsRouter({ db, authenticateToken }) {
 
   router.post("/products", authenticateToken, async (req, res) => {
     try {
-      const productsRef = await getProductsRef(req.user?.userId);
+      const productsRef = await getProductsRef(req);
       if (!productsRef) {
         return res.status(404).json({
           success: false,
@@ -204,7 +215,7 @@ module.exports = function createProductsRouter({ db, authenticateToken }) {
 
   router.put("/products/:productId", authenticateToken, async (req, res) => {
     try {
-      const productsRef = await getProductsRef(req.user?.userId);
+      const productsRef = await getProductsRef(req);
       if (!productsRef) {
         return res.status(404).json({
           success: false,
@@ -252,7 +263,7 @@ module.exports = function createProductsRouter({ db, authenticateToken }) {
   // Read-only paid product orders lookup for merchant cross-checking of managed QR redemption IDs
   router.get("/product-orders", authenticateToken, async (req, res) => {
     try {
-      const companyId = await getCompanyId(req.user?.userId);
+      const companyId = await getCompanyId(req);
       if (!companyId) {
         return res.status(404).json({
           success: false,

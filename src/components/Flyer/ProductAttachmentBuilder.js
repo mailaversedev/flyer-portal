@@ -4,11 +4,12 @@ import { Link } from "react-router";
 import ApiService from "../../services/ApiService";
 import "./AttachmentTypeStep.css";
 
-const ProductAttachmentBuilder = ({ data, onUpdate }) => {
+const ProductAttachmentBuilder = ({ data, onUpdate, isSuperAdminUser = false }) => {
   const { t } = useTranslation();
   const [catalog, setCatalog] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const targetCompanyId = isSuperAdminUser ? `${data.companyId || ""}`.trim() : "";
 
   const currentAttachment =
     Array.isArray(data.products) && data.products.length > 0
@@ -18,13 +19,22 @@ const ProductAttachmentBuilder = ({ data, onUpdate }) => {
   useEffect(() => {
     let active = true;
     const loadAllProducts = async () => {
+      if (isSuperAdminUser && !targetCompanyId) {
+        setCatalog([]);
+        setError(t("flyerAttachment.selectMerchantFirst"));
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError("");
       try {
         const items = [];
         let cursor = null;
         for (let page = 0; page < 10; page += 1) {
-          const response = await ApiService.getMerchantProducts(cursor);
+          const response = await ApiService.getMerchantProducts(
+            cursor,
+            isSuperAdminUser ? targetCompanyId : null,
+          );
           if (!response.success || !Array.isArray(response.data)) {
             throw new Error(response.message || t("profilePage.productsLoadFailed"));
           }
@@ -52,7 +62,7 @@ const ProductAttachmentBuilder = ({ data, onUpdate }) => {
     return () => {
       active = false;
     };
-  }, [t]);
+  }, [t, isSuperAdminUser, targetCompanyId]);
 
   const updateAttachment = (patch) => {
     const next = { ...currentAttachment, ...patch };

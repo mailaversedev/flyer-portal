@@ -443,6 +443,9 @@ const LeafletCreation = () => {
 
   const handleBack = () => {
     if (!isEditMode && currentStep > 1) {
+      if (currentStep === 4) {
+        setAttachmentChoice(null);
+      }
       setCurrentStep(currentStep - 1);
       return;
     }
@@ -673,7 +676,11 @@ const LeafletCreation = () => {
               )}
 
               {currentStep === 4 && attachmentChoice === "product" && (
-                <ProductAttachmentBuilder data={leafletData} onUpdate={updateLeafletData} />
+                <ProductAttachmentBuilder
+                  data={leafletData}
+                  onUpdate={updateLeafletData}
+                  isSuperAdminUser={isSuperAdminUser}
+                />
               )}
             </>
           )}

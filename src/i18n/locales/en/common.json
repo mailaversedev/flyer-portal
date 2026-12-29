@@ -323,7 +323,9 @@
   },
   "flyerAttachment": {
     "stepChoice": "Attachment",
-    "stepProduct": "Product",
+    "stepBuilderOptional": "Coupon Builder / Product Builder (optional)",
+    "stepCoupon": "Coupon Builder",
+    "stepProduct": "Product Builder",
     "heading": "Choose what to include in this flyer",
     "subheading": "Attach a digital coupon, a purchasable product/package, or publish without an attachment.",
     "withCouponTitle": "With Coupon",
@@ -336,6 +338,7 @@
     "productBuilderHint": "Select an active HKD product from your catalog and set the available quota for this flyer.",
     "selectProduct": "Select product",
     "noEligibleProducts": "You have no active HKD products yet. Add an active HKD product first.",
+    "selectMerchantFirst": "Please select a merchant in Step 1 to load their products.",
     "quantityLabel": "Quota (Quantity available)",
     "quantityPlaceholder": "e.g. 50",
     "termsLabel": "Terms & Conditions (optional)",

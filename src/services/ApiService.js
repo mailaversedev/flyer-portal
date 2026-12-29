@@ -235,8 +235,11 @@ class ApiService {
     });
   }
 
-  static async getMerchantProducts(after = null) {
-    const query = after ? `?after=${encodeURIComponent(after)}` : "";
+  static async getMerchantProducts(after = null, companyId = null) {
+    const params = new URLSearchParams();
+    if (after) params.set("after", after);
+    if (companyId) params.set("companyId", companyId);
+    const query = params.toString() ? `?${params.toString()}` : "";
     return this.makeRequest(`/api/auth/staff/products${query}`);
   }
 

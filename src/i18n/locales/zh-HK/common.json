@@ -326,7 +326,9 @@
   },
   "flyerAttachment": {
     "stepChoice": "附加內容",
-    "stepProduct": "產品",
+    "stepBuilderOptional": "優惠券／產品建立器（選填）",
+    "stepCoupon": "優惠券建立器",
+    "stepProduct": "產品建立器",
     "heading": "選擇此傳單要附加的內容",
     "subheading": "你可以附加電子優惠券、供顧客透過 KPay 購買的產品/套票，或直接發佈。",
     "withCouponTitle": "附加優惠券",
@@ -339,6 +341,7 @@
     "productBuilderHint": "從你的產品目錄選擇一件啟用中的港幣 (HKD) 產品，並設定此傳單的限額。",
     "selectProduct": "選擇產品",
     "noEligibleProducts": "目前沒有啟用中的港幣 (HKD) 產品，請先新增產品。",
+    "selectMerchantFirst": "請先於步驟 1 選擇商戶以載入其產品。",
     "quantityLabel": "限額（可售數量）",
     "quantityPlaceholder": "例如 50",
     "termsLabel": "條款及細則（選填）",
